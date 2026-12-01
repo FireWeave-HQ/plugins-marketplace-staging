@@ -389,7 +389,7 @@ function collectManifestSurfaces(manifest, into) {
  * Where a PACKAGE surface (the SDK start profile, fireweave-sdk ADR-0012) keeps
  * its local values: the conventional control-points file, the call in it, and
  * one key's entry in that language's spelling. MIRRORS `PACKAGE_CONTROL_POINTS`
- * in `mcp/rollout-server/src/tools/_verify-eval-site-safe-defaults.ts` — this
+ * in `packages/rollout-tools/src/tools/_verify-eval-site-safe-defaults.ts` — this
  * hook imports nothing; `rollout-build-gate.test.ts` pins the two together.
  */
 const PACKAGE_CONTROL_POINTS = {
@@ -536,7 +536,7 @@ function fileChecksum(text) {
  * Scan scope, from the cached `repo_state` row and nowhere else.
  *
  * This function MIRRORS `resolveRolloutScanOptions` in
- * the rollout-server's scanner rather than importing it — this file ships
+ * `@fireweaveai/rollout-engine`'s scanner rather than importing it — this file ships
  * standalone into a customer repo and cannot resolve `@fireweaveai/*`. The two
  * must therefore be changed together: if the gate and the SDK disagree about
  * which tree gets scanned, the gate is checking a different repo than the

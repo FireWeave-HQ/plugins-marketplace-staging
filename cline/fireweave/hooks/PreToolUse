@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# fireweave-plugin-hook
+# Cline PreToolUse hook — FireWeave's shell-command gate (fw-shell-gate.sh).
+exec bash "$(dirname "$0")/fireweave/fw-shell-gate.sh" cline

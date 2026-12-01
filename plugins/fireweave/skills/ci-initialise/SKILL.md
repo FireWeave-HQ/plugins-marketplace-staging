@@ -14,7 +14,7 @@ disable-model-invocation: true
 # ci-initialise
 
 You finish FireWeave's setup of ONE repository, inside FireWeave's cloud
-sandbox. Nobody is watching and there is no one to ask. Most of the work is
+sandbox. Most of the work is
 already done: before you start, FireWeave bound the repository to its project,
 recorded the env contract, installed the FireWeave SDK in every app it could,
 and wrote each app's control-points and start files. After you finish,
@@ -24,20 +24,20 @@ agent entry files (`AGENTS.md`, a `CLAUDE.md` block, a Cursor rule) and
 
 Your job is the part that needs judgment, per app: wire the start module into
 the app, and (for a web app) its build config and first render. Then write
-your notes. Be quick: you are not re-checking the plan, you are applying it.
+your notes. Be quick: you are applying the plan, not redoing it, beyond each
+app's work order.
 
 ## Inputs
 
 - `/work/.fw/setup/pre.json` — what FireWeave already did, per app
   (`surfaces[]`): `outcome` (`ready` = yours to finish, `agent` = install the
-  SDK first, then finish it (below), `blocked` = leave it alone), `kind`
-  (`ts-server`, `web`, `python`, `rust`, `swift`, `go`, `java`, `dart`), `entrypoint` (null when
+  SDK first, then finish it (below), `blocked` = leave it alone), `kind`, `entrypoint` (null when
   FireWeave could not find it), `startPath` (null: the start call goes in the
   entrypoint), `startImport` (the start module as `entrypoint` imports it),
   `controlPointsPath`, `buildConfig`, `identitySeam`, `metrics`, `baseline`
   (the errors the app had before you), and the owner's `guidance` (below).
-- `/work/.fw/setup/plan.json` — the setup plan the user confirmed. You rarely
-  need it; `pre.json` already carries what each app needs.
+- `/work/.fw/setup/plan.json` — the setup plan the user confirmed;
+  `pre.json` already carries what each app needs.
 - `/work/.fw/setup/notes.json` — your output, and your checkpoint: if it
   already lists an app (a retry), that app is done; skip it.
 - The working directory is the repository. NEVER write outside it, except
@@ -48,24 +48,25 @@ your notes. Be quick: you are not re-checking the plan, you are applying it.
 You never ask. Each gate the interactive initialise would raise is answered by
 the plan, by FireWeave's script before you (pre), or after you (post):
 
-| initialise ask                          | Answered by                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Step 1 "Let FireWeave manage rollouts?" | the plan: the repository is Managed and ticked                                             |
-| Step 2 teamAgents                       | the plan; post writes the agent entry files, and adds a `/fireweave:adopt` to-do for hooks |
-| 3a envs carrying real traffic           | the plan's environments                                                                    |
-| 3b INIT-B11 Metrics unbound             | the plan; post adds the manual-ramp to-do                                                  |
-| 3c where each prod-tier env runs        | post: a `deploy-secret` to-do per production environment                                   |
-| 3d env-source confirm                   | not asked: the start profile reads `FIREWEAVE_ENV` itself                                  |
-| FW_ENV_ALIASES confirm                  | not asked: no aliases on a start-profile app                                               |
-| GATE-3F-SURFACE-SELECTION               | the plan's selected apps; pre marks the rest `blocked`                                     |
-| GATE-3F-VANISHED-SURFACES               | never retired in cloud                                                                     |
-| 6b identity seam                        | `identitySeam` in pre.json (below)                                                         |
-| package-manager ambiguity               | pre: an app with none is `blocked` with a to-do                                            |
-| channel                                 | `plan.channel` (fw-server's environment); pre installed that line                          |
-| Step 0c `orgMatch:false`                | pre: the job's organisation; a mismatch parks before you run                               |
-| 3e "secrets set?" wait                  | never waits: post adds `deploy-secret` to-dos                                              |
-| browser key destination                 | never issued in cloud: post adds a `browser-key` to-do                                     |
-| hard PARK (SCN-16)                      | per app: mark that app `not-set-up` and continue with the next                             |
+<!-- prettier-ignore -->
+| initialise ask | Answered by |
+| --- | --- |
+| Step 1 "Let FireWeave manage rollouts?" | the plan: the repository is Managed and ticked |
+| Step 2 teamAgents | the plan; post writes the agent entry files, and adds a `/fireweave:adopt` to-do for hooks |
+| 3a envs carrying real traffic | the plan's environments |
+| 3b INIT-B11 Metrics unbound | the plan; post adds the manual-ramp to-do |
+| 3c where each prod-tier env runs | post: a `deploy-secret` to-do per production environment |
+| 3d env-source confirm | not asked: the start profile reads `FIREWEAVE_ENV` itself |
+| FW_ENV_ALIASES confirm | not asked: no aliases on a start-profile app |
+| GATE-3F-SURFACE-SELECTION | the plan's selected apps; pre marks the rest `blocked` |
+| GATE-3F-VANISHED-SURFACES | never retired in cloud |
+| 6b identity seam | `identitySeam` in pre.json (below) |
+| package-manager ambiguity | pre: an app with none is `blocked` with a to-do |
+| channel | `plan.channel` (fw-server's environment); pre installed that line |
+| Step 0c `orgMatch:false` | pre: the job's organisation; a mismatch parks before you run |
+| 3e "secrets set?" wait | never waits: post adds `deploy-secret` to-dos |
+| browser key destination | never issued in cloud: post adds a `browser-key` to-do |
+| hard PARK (SCN-16) | per app: mark that app `not-set-up` and continue with the next |
 
 ## The owner's guidance
 
@@ -116,6 +117,26 @@ of the failing output, and a `todo` a person can act on.
 <!-- fw-per-app -->
 <!-- The same text in ci-initialise and initialise. Edit it in ci-initialise, then run `bun run gen:setup-templates` in packages/rollout-tools. -->
 
+**Work order.** Per app: read, edit, check. Before you edit, write each answer
+in your reply as a file path and the exact line you read, never a guess:
+
+- a. Manifest: the nearest one above the entrypoint, and its line declaring the
+  FireWeave SDK. None (and not an Xcode app): stop, mark the app `not-set-up`,
+  reason `sdk-not-declared`.
+- b. Entrypoint: the file the manifest or `index.html` really loads, its first
+  import, and its style (ES module or CommonJS).
+- c. Start module: `<startPath>` exists, and the import path to it from the
+  entrypoint. `startImport` null or different: use the path you worked out.
+- d. `web`: the build config's style (`import` or `require`), the line its
+  plugin list starts on, and the line that first renders the app.
+
+After you edit, re-read each changed file and check every line you added:
+
+- A relative import points at a file that exists.
+- A package import is the SDK from (a), on a subpath this skill names for the
+  kind. Any other: remove it.
+- There is still one of what you added to: one plugin list, one first render.
+
 **1. Find the entrypoint** when `entrypoint` is null: the module the app's
 process (server) or page (web) loads first. Read its manifest (`package.json`
 scripts, `index.html`, `pyproject.toml`, `Cargo.toml`, `Package.swift`,
@@ -140,6 +161,11 @@ entrypoint itself. Do not edit `<startPath>` or `<controlPointsPath>`.
 ```ts
 import '<startImport>'; // FireWeave: must stay the first import
 ```
+
+`startPath` ending `start.server.ts`: the app shares its folder with a `web`
+app. Its entrypoint is the framework's server entry, never the web
+one: SvelteKit `src/hooks.server.ts`, Next.js `instrumentation.ts`, Remix
+`app/entry.server.tsx`, Astro `src/middleware.ts`, Nuxt `server/plugins/*.ts`.
 
 Nothing else changes. When pre installed the CommonJS twin under the ES module
 name (`"@fireweaveai/server-sdk": "npm:@fireweaveai/server-sdk-cjs@…"`),
@@ -259,11 +285,9 @@ analysis did not record, all from code you can cite: the import line as it
 appears, the counter and histogram call shapes, where the instrument comes from,
 a wrapper the repo prefers, the tag convention. Never invent a convention: when
 the app emits no metrics, keep `client: "none"`. Post writes all of it into
-the app's metrics file under `.fireweave/instructions/` (indexed by
-`.fireweave/agent-instructions.md`), beside the per-change metrics check:
+the app's metrics file under `.fireweave/instructions/`, beside the per-change metrics check:
 **Before you add a metric.** Write that section whatever the plan's
-observability says about Metrics (`bindings.observability.state` is the Metrics
-unit; Logs and Traces are bound separately), because metrics can be connected
+observability says about Metrics, because metrics can be connected
 after this PR merges; post
 does, for every app, so you never need to.
 
@@ -286,7 +310,7 @@ entry. Errors still there: mark the app `not-set-up` with `reason`
 you cannot wire safely), undo YOUR edits to that app and mark it `not-set-up`
 with a one-line `reason` and a `todo` a person can act on. Then continue.
 
-**After each app**, rewrite your notes file, `notes.json`, with every app done
+**After each app**, rewrite `notes.json` with every app done
 so far, so a retry resumes after it.
 
 <!-- /fw-per-app -->
@@ -294,7 +318,8 @@ so far, so a retry resumes after it.
 ## Output contract
 
 `/work/.fw/setup/notes.json` is your whole answer (FireWeave builds
-`result.json` from it). One entry per `ready` or `agent` app (a `not-set-up`
+`result.json` from it). One entry per `ready` or `agent` app, with its `kind`
+(apps may share a `path`) (a `not-set-up`
 one may add `error`: the last lines of the output that stopped it; any may add
 `validation`, the last `fw setup validate` verdict); `todos`
 for anything else a person must do (kinds: `env-var`, `deploy-secret`,
@@ -307,6 +332,7 @@ standard ones):
   "surfaces": [
     {
       "path": "apps/api",
+      "kind": "ts-server",
       "outcome": "set-up",
       "reason": null,
       "todo": null,
@@ -326,7 +352,7 @@ standard ones):
           {
             "file": "apps/api/src/metrics.ts",
             "line": 12,
-            "snippet": "export const ordersPlaced = new Counter({ name: 'orders_placed_total', help: 'Orders', labelNames: ['plan'] });"
+            "snippet": "export const ordersPlaced = new Counter({ name: 'orders_placed_total' });"
           }
         ],
         "wrapper": null,
@@ -335,9 +361,10 @@ standard ones):
     },
     {
       "path": "apps/web",
+      "kind": "web",
       "outcome": "not-set-up",
       "reason": "render-not-found",
-      "todo": "Import ./fireweave/start first in apps/web's entry module and wait for ready before the first render.",
+      "todo": "Import ./fireweave/start first in apps/web's entry module.",
       "entrypoint": null,
       "filesEdited": [],
       "identity": null,
@@ -347,7 +374,7 @@ standard ones):
   "todos": [
     {
       "kind": "other",
-      "text": "apps/web sets a Content-Security-Policy in the CDN config: allow FireWeave's origin there.",
+      "text": "Allow FireWeave's origin in apps/web's CDN Content-Security-Policy.",
       "environment": null
     }
   ]

@@ -1,6 +1,6 @@
 ---
 name: add-surface
-description: Add one app (a surface) to a repository FireWeave already set up, with the same setup core as initialise. Picks the app (detected and not yet declared, or a path the person names), plans that one app with every recorded surface carried as it is, runs setup pre, the per-app steps and setup post for it, and records it (the surface appended, the scan scope unioned, the agent entry files re-rendered). Never touches the apps already set up. Use when the user asks to "add a surface", "set up another app", "add the web app to FireWeave", or invokes `/fireweave:add-surface`.
+description: Add one app (a surface) to a repository FireWeave already set up, with the same setup core as initialise. Picks the app (detected and not yet declared, a folder from the repository's fixed list, or a path the person names), plans that one app with every recorded surface carried as it is, runs setup pre, the per-app steps and setup post for it, and records it (the surface appended, the scan scope unioned, the agent entry files re-rendered). Never touches the apps already set up. Use when the user asks to "add a surface", "set up another app", "add the web app to FireWeave", or invokes `/fireweave:add-surface`.
 activation:
   globs: []
   manual: false
@@ -95,7 +95,11 @@ Every clarification uses `AskUserQuestion`.
   `preselect: true`. Show `unreadable` when it is not empty: an unreadable zone
   looks like an empty one. `drift.vanished` lists recorded apps detection no
   longer finds: tell the person, and never retire or drop one (that is their
-  decision, outside this skill).
+  decision, outside this skill). The rows are recommendations. In the same
+  select, under them, offer the folders FireWeave did not propose:
+  `findingApps.folders` from `fw tool setup-analyze`, in its order, leaving
+  out every app root `surfaces[]` records and every `drift.added` row. The
+  list is fixed: never offer a folder that is not in it.
 
 An app root `surfaces[]` already records is set up: stop and say so
 (`/fireweave:initialise --reinit` refreshes it). One app per run.
@@ -103,7 +107,11 @@ An app root `surfaces[]` already records is set up: stop and say so
 ### 2 — Which path
 
 The app's kind is the picked row's `surface`; for a named path, the
-`fw tool setup-analyze` row at that root, or ask.
+`fw tool setup-analyze` row at that root, or ask. For a folder picked from
+`findingApps.folders`, ask which SDK, pre-picking the one its `manifests`
+point at (`pyproject.toml` or `requirements*.txt` Python, `go.mod` Go,
+`Cargo.toml` Rust, `pubspec.yaml` Dart, `pom.xml` or `build.gradle*` Java;
+`package.json` alone: ask `ts-server` or `web`).
 
 | Kind                                  | Path                                                                                                                                             |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

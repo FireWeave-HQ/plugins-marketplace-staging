@@ -908,7 +908,7 @@ During **Step 2**, if this repo is the FireWeave platform monorepo (`packages/fw
 
 Customer repos: leave `sourceRoots` empty (scan whole repo) unless the app layout needs narrowing; `scanExclude` can stay at generic test patterns.
 
-`reconcile`, `detect-rollout-ready`, and the build gate read **only** `project.json` via `resolveRolloutScanOptions` in the rollout-server's `scan/` module.
+`reconcile`, `detect-rollout-ready`, and the build gate read **only** `project.json` via `resolveRolloutScanOptions` in the rollout engine's `scan/` module.
 
 **SDK dependencies: WHAT to install (per surface) × HOW to install it (per repo).** The two axes are independent — resolve them separately and combine. Bare specifiers only.
 

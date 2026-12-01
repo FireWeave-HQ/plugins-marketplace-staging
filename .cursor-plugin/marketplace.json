@@ -1,0 +1,16 @@
+{
+  "name": "fireweave",
+  "owner": {
+    "name": "FireweaveAI"
+  },
+  "metadata": {
+    "description": "Official FireweaveAI skills marketplace."
+  },
+  "plugins": [
+    {
+      "name": "fireweave",
+      "source": "./cursor/fireweave",
+      "description": "Customer-facing skills for working with FireweaveAI"
+    }
+  ]
+}

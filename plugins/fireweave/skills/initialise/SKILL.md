@@ -112,7 +112,7 @@ switch. The default environment is the row that runs when nothing is set at runt
 and it determines which capability bindings the **dev** branch reflects; the **prod**
 branch is wired from the **prod-tier** environment's bindings (Step 3).
 
-**Surface support (one table, the rollout-server `SURFACE_REGISTRY` agrees).**
+**Surface support (one table, the `SURFACE_REGISTRY` behind `fw tool` agrees).**
 Every language — ts-server, web, Python, Go, Java, Rust, Dart and Swift — is
 **package-capable at SDK ≥ 3.0.0**, prod included, on the SDK's remote mode. The
 gate is `fw tool resolve-sdk-install`: when it cannot resolve a 3.0.0
@@ -432,8 +432,9 @@ Write to `.fireweave/tmp/prepare-local-setup.json`, for the `ts-server` and
 }
 ```
 
-`surfaceId` is the one `.fireweave/project.json` records for that app root, or
-`null`. Run `fw tool prepare-local-setup --input-file .fireweave/tmp/prepare-local-setup.json`.
+`surfaceId` is the one `.fireweave/project.json` records for that app root and
+kind, or `null`. A full-stack app ticked as both `web` and `ts-server` is two
+entries with one `path`: an app is its root and its kind together. Run `fw tool prepare-local-setup --input-file .fireweave/tmp/prepare-local-setup.json`.
 It writes `.fireweave/tmp/setup/plan.json` (the cloud's plan file, with every
 surface the repository already records carried unchanged) and starts the run
 over.
@@ -467,7 +468,7 @@ resumes from its checkpoint: after a failure, fix the cause and run it again.
 The same steps FireWeave's cloud setup runs, on `.fireweave/tmp/setup/pre.json`.
 Your notes go in `.fireweave/tmp/setup/notes.json`, in the shape
 `/fireweave:ci-initialise`'s **Output contract** gives: `schemaVersion: 1`, one
-`surfaces[]` entry per `ready` or `agent` app (`path`, `outcome` `set-up` or
+`surfaces[]` entry per `ready` or `agent` app (`path`, `kind`, `outcome` `set-up` or
 `not-set-up`, `reason`, `todo`, `entrypoint`, `filesEdited`, `identity`,
 `metrics`) and `todos[]`. The person is here: when an app cannot be wired
 safely, ask before you mark it `not-set-up`. Never write `.fireweave/project.json`,
@@ -476,6 +477,26 @@ files or any hooks file: setup post writes them.
 
 <!-- fw-per-app -->
 <!-- The same text in ci-initialise and initialise. Edit it in ci-initialise, then run `bun run gen:setup-templates` in packages/rollout-tools. -->
+
+**Work order.** Per app: read, edit, check. Before you edit, write each answer
+in your reply as a file path and the exact line you read, never a guess:
+
+- a. Manifest: the nearest one above the entrypoint, and its line declaring the
+  FireWeave SDK. None (and not an Xcode app): stop, mark the app `not-set-up`,
+  reason `sdk-not-declared`.
+- b. Entrypoint: the file the manifest or `index.html` really loads, its first
+  import, and its style (ES module or CommonJS).
+- c. Start module: `<startPath>` exists, and the import path to it from the
+  entrypoint. `startImport` null or different: use the path you worked out.
+- d. `web`: the build config's style (`import` or `require`), the line its
+  plugin list starts on, and the line that first renders the app.
+
+After you edit, re-read each changed file and check every line you added:
+
+- A relative import points at a file that exists.
+- A package import is the SDK from (a), on a subpath this skill names for the
+  kind. Any other: remove it.
+- There is still one of what you added to: one plugin list, one first render.
 
 **1. Find the entrypoint** when `entrypoint` is null: the module the app's
 process (server) or page (web) loads first. Read its manifest (`package.json`
@@ -501,6 +522,11 @@ entrypoint itself. Do not edit `<startPath>` or `<controlPointsPath>`.
 ```ts
 import '<startImport>'; // FireWeave: must stay the first import
 ```
+
+`startPath` ending `start.server.ts`: the app shares its folder with a `web`
+app. Its entrypoint is the framework's server entry, never the web
+one: SvelteKit `src/hooks.server.ts`, Next.js `instrumentation.ts`, Remix
+`app/entry.server.tsx`, Astro `src/middleware.ts`, Nuxt `server/plugins/*.ts`.
 
 Nothing else changes. When pre installed the CommonJS twin under the ES module
 name (`"@fireweaveai/server-sdk": "npm:@fireweaveai/server-sdk-cjs@…"`),
@@ -620,11 +646,9 @@ analysis did not record, all from code you can cite: the import line as it
 appears, the counter and histogram call shapes, where the instrument comes from,
 a wrapper the repo prefers, the tag convention. Never invent a convention: when
 the app emits no metrics, keep `client: "none"`. Post writes all of it into
-the app's metrics file under `.fireweave/instructions/` (indexed by
-`.fireweave/agent-instructions.md`), beside the per-change metrics check:
+the app's metrics file under `.fireweave/instructions/`, beside the per-change metrics check:
 **Before you add a metric.** Write that section whatever the plan's
-observability says about Metrics (`bindings.observability.state` is the Metrics
-unit; Logs and Traces are bound separately), because metrics can be connected
+observability says about Metrics, because metrics can be connected
 after this PR merges; post
 does, for every app, so you never need to.
 
@@ -647,7 +671,7 @@ entry. Errors still there: mark the app `not-set-up` with `reason`
 you cannot wire safely), undo YOUR edits to that app and mark it `not-set-up`
 with a one-line `reason` and a `todo` a person can act on. Then continue.
 
-**After each app**, rewrite your notes file, `notes.json`, with every app done
+**After each app**, rewrite `notes.json` with every app done
 so far, so a retry resumes after it.
 
 <!-- /fw-per-app -->

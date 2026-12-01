@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# fireweave-plugin-hook
+# Cline TaskStart hook — FireWeave's session-start check (fw-session-check.sh).
+exec bash "$(dirname "$0")/fireweave/fw-session-check.sh" cline

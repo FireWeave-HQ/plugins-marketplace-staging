@@ -106,7 +106,9 @@ The app's kind is the picked row's `surface`; for a named path, the
 `findingApps.folders`, ask which SDK, pre-picking the one its `manifests`
 point at (`pyproject.toml` or `requirements*.txt` Python, `go.mod` Go,
 `Cargo.toml` Rust, `pubspec.yaml` Dart, `pom.xml` or `build.gradle*` Java;
-`package.json` alone: ask `ts-server` or `web`).
+`package.json` alone: ask `ts-server` or `web`; no manifest: pre-pick none). Never offer
+`ts-server` or `web` for a folder whose `manifests` lack `package.json`: it is
+source of its parent package, and its start call would fail that app.
 
 | Kind                                  | Path                                                                                                                                             |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -294,6 +294,10 @@ nothing.
 - exit `1` with `result.code` `REPO_CONTEXT_ONLY` (HTTP 409) — this project
   links the repository as Context only; FireWeave never sets it up. PARK and
   name the project that manages it (the `reason` names it), or say none does.
+- exit `1` with `result.code` `REPO_NOT_LINKED` (HTTP 422) — the bound project
+  does not link this repository, so FireWeave would refuse its surfaces and its
+  report later. PARK, writing nothing: link the repository to the project in
+  FireWeave (or `fw init` the project that links it), then initialise again.
 - exit `0` — `result.data.plan` answers these gates. For each one, use the
   plan's value instead of asking, and name it in the session summary with
   `source: webapp (setup plan v<version>)`, so the summary says the answer
@@ -433,7 +437,11 @@ Write to `.fireweave/tmp/prepare-local-setup.json`, for the `ts-server` and
 ```
 
 `surfaceId` is the one `.fireweave/project.json` records for that app root and
-kind, or `null`. A full-stack app ticked as both `web` and `ts-server` is two
+kind, or `null`. Add `"startDir"` (a repo-relative folder) to an app only when
+the repository's own rules keep FireWeave's start and control-points files out
+of `<app>/src/fireweave` (for example, `src/` may hold only fixed folders):
+ask the person where they go. A folder an earlier run recorded is kept without
+it. A full-stack app ticked as both `web` and `ts-server` is two
 entries with one `path`: an app is its root and its kind together. Run `fw tool prepare-local-setup --input-file .fireweave/tmp/prepare-local-setup.json`.
 It writes `.fireweave/tmp/setup/plan.json` (the cloud's plan file, with every
 surface the repository already records carried unchanged) and starts the run
@@ -445,7 +453,8 @@ is not empty, write it as it is, each entry with `"rolloutCredentialEnv"` added
 `.fireweave/tmp/declare-surfaces.json` and run **one**
 `fw repo declare-surfaces --project <projectId> --json --surfaces @.fireweave/tmp/declare-surfaces.json`.
 A non-zero exit → PARK: on `conflict` name the colliding surface and its
-project; `unknown command 'declare-surfaces'` means an old `fw` (`fw self-update`).
+project; `REPO_NOT_LINKED`: the project does not link this repository (as in
+Step 0d); `unknown command 'declare-surfaces'` means an old `fw` (`fw self-update`).
 Never mint an id to get past it. Put each returned `surfaceId` on its app and run
 `prepare-local-setup` again: `undeclared` is now empty.
 
@@ -465,12 +474,15 @@ resumes from its checkpoint: after a failure, fix the cause and run it again.
 
 ### 6 — Per app
 
-The same steps FireWeave's cloud setup runs, on `.fireweave/tmp/setup/pre.json`.
+The same steps FireWeave's cloud setup runs, on `.fireweave/tmp/setup/pre.json`:
+`<pre.json>` in the steps below is that file.
 Your notes go in `.fireweave/tmp/setup/notes.json`, in the shape
 `/fireweave:ci-initialise`'s **Output contract** gives: `schemaVersion: 1`, one
 `surfaces[]` entry per `ready` or `agent` app (`path`, `kind`, `outcome` `set-up` or
 `not-set-up`, `reason`, `todo`, `entrypoint`, `filesEdited`, `identity`,
-`metrics`) and `todos[]`. The person is here: when an app cannot be wired
+`metrics`) and `todos[]`. Every listed key is present on every entry: `null`
+when there is nothing (`[]` for `filesEdited`); a `validation` you record is
+the whole object `fw setup validate` printed. The person is here: when an app cannot be wired
 safely, ask before you mark it `not-set-up`. Never write `.fireweave/project.json`,
 `.fireweave/agent-instructions.md`, `.fireweave/instructions/`, the agent entry
 files or any hooks file: setup post writes them.
@@ -659,7 +671,7 @@ start file as FireWeave wrote it.
 **13. Validate.** After the edits, run:
 
 ```sh
-fw setup validate --cwd <repository> --pre /work/.fw/setup/pre.json --path <app path> --json
+fw setup validate --cwd <repository> --pre <pre.json> --path <app path> --json
 ```
 
 Exit 1 means your edits added errors: `newErrors` lists them. Fix them once,
@@ -689,6 +701,11 @@ reverts only the agent wiring setup itself changed: never a file that was
 uncommitted before Step 5 (that gets a to-do). Its result
 (`.fireweave/tmp/setup/result.json`) carries `status`, each app's `outcome`,
 `todos`, `repoState` and `filesChanged`.
+
+When it refuses (notes that break the contract, or an app missing from
+`.fireweave/project.json`), it has written nothing: fix what it names. For
+notes, correct `notes.json` and run Step 7 again. For a missing app, rerun from
+Step 4 (`prepare-local-setup`), then Steps 5 to 7.
 
 ### 8 — Other languages
 

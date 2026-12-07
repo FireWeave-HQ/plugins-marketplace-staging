@@ -44,7 +44,12 @@ set -u
 
 host="${1:-}"
 event="${2:-}"
-root="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)" || exit 0
+# $0 is <repo>/.fireweave/hooks/agent-gate.sh. Before setup writes that folder
+# (the plugin's shell gate runs its own copy under that name), resolve the repo
+# from the path alone.
+root="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)" ||
+  root="$(cd "$(dirname "$(dirname "$(dirname "$0")")")" 2>/dev/null && pwd)" ||
+  exit 0
 fwdir="$root/.fireweave"
 
 # A file on one line (newlines folded); nothing when it is absent.

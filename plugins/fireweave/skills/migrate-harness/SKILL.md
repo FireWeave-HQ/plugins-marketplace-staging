@@ -58,6 +58,17 @@ Run these from this shell, in this order, not from what an earlier session saw. 
 
 <!-- /fw-step0 -->
 
+**0a — The repository is linked (before any write).** Write
+`{ "projectId": "<projectId>", "repo": "<owner/name>" }` (`projectId` from
+`.fireweave/project.json`, `owner/name` from the `origin` remote) to
+`.fireweave/tmp/get-setup-plan.json` and run
+`fw tool get-setup-plan --input-file .fireweave/tmp/get-setup-plan.json`.
+Exit `1` with `result.code` `REPO_NOT_LINKED` (HTTP 422): the bound project does
+not link this repository, and §4f's re-key would be refused after the code has
+moved. PARK, writing nothing: link the repository to the project in FireWeave
+(or `fw init` the project that links it), then run this skill again. Any other
+answer (a plan, `SETUP_PLAN_NOT_FOUND`, `REPO_CONTEXT_ONLY`): continue.
+
 ## HARD ORDER
 
 0. **`fw` here** — Step 0 above; nothing is written before it passes.
@@ -1052,6 +1063,9 @@ fw repo declare-surfaces --project {projectId} --json --surfaces '[{"surface":"t
   answers 409): tell the user to run `fw self-update`, and name the surface. Do
   not commit a surface whose re-key failed — the code, the registry and
   `project.json` move together.
+- `REPO_NOT_LINKED` (422) is not an old `fw`: the project does not link this
+  repository (Step 0a should have caught it). Name the surface and tell the user
+  to link the repository, then run §4f again.
 
 **Then `project.json` `surfaces[]`**, for each re-keyed surface: `path` and
 `entrypoint` = the entrypoint, `harnessKind: 'package'`, `startProfile`
@@ -1316,6 +1330,7 @@ Every `fw tool` this skill runs; Step 0 checks each one is in `fw tool list --js
   "SKILL_EXPECTED_TOOL_MANIFEST": [
     { "name": "ensure-auth", "via": "fw tool" },
     { "name": "agent-context", "via": "fw tool" },
+    { "name": "get-setup-plan", "via": "fw tool" },
     { "name": "detect-rollout-ready", "via": "fw tool" },
     { "name": "list-project-environments", "via": "fw tool" },
     { "name": "record-rollout-env-contract", "via": "fw tool" },

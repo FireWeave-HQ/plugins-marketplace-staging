@@ -443,6 +443,30 @@ const PACKAGE_CONTROL_POINTS = {
  * the match `verify_prod_path` makes. A scaffold surface beside them keeps the
  * `makeDevProvider()` clause.
  */
+/**
+ * The repo path of a TypeScript surface's control-points file when setup moved
+ * its start file (startDir): `project.json` records `startPath` only then, and
+ * the control-points file sits beside it. A package manifest's `harness.path`
+ * names the app's entrypoint, so the app is the deepest recorded surface of the
+ * same kind whose folder holds it. null keeps the conventional file.
+ */
+function movedControlPointsFile(harness, declared) {
+  const holds = (e) =>
+    e?.surface === harness.surface &&
+    typeof e.path === 'string' &&
+    (e.path === '.' ||
+      harness.path === e.path ||
+      harness.path.startsWith(`${e.path}/`));
+  const d = declared
+    .filter(holds)
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const start = d?.startPath;
+  if (typeof start !== 'string' || typeof d.path !== 'string') return null;
+  const inside = d.path === '.' || start.startsWith(`${d.path}/`);
+  const m = /^(.*\/)?start(\.server)?\.ts$/.exec(start);
+  return inside && m ? `${m[1] ?? ''}control-points${m[2] ?? ''}.ts` : null;
+}
+
 function packageLocalOn(key, manifest, projectRaw) {
   const harnesses = [
     manifest?.harness,
@@ -463,7 +487,8 @@ function packageLocalOn(key, manifest, projectRaw) {
   const clauses = new Set(
     pkg.map((h) => {
       const sp = PACKAGE_CONTROL_POINTS[h.surface];
-      return `add \`${sp.entry(key)}\` to \`${sp.define}\` in that surface's control-points file (\`${sp.file}\`)`;
+      const file = movedControlPointsFile(h, declared) ?? sp.file;
+      return `add \`${sp.entry(key)}\` to \`${sp.define}\` in that surface's control-points file (\`${file}\`)`;
     })
   );
   const clause = [...clauses].join('; ');

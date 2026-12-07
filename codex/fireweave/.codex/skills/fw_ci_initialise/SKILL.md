@@ -22,7 +22,7 @@ app's work order.
 
 ## Inputs
 
-- `/work/.fw/setup/pre.json` — what FireWeave already did, per app
+- `/work/.fw/setup/pre.json` (`<pre.json>` below) — what FireWeave already did, per app
   (`surfaces[]`): `outcome` (`ready` = yours to finish, `agent` = install the
   SDK first, then finish it (below), `blocked` = leave it alone), `kind`, `entrypoint` (null when
   FireWeave could not find it), `startPath` (null: the start call goes in the
@@ -291,7 +291,7 @@ start file as FireWeave wrote it.
 **13. Validate.** After the edits, run:
 
 ```sh
-fw setup validate --cwd <repository> --pre /work/.fw/setup/pre.json --path <app path> --json
+fw setup validate --cwd <repository> --pre <pre.json> --path <app path> --json
 ```
 
 Exit 1 means your edits added errors: `newErrors` lists them. Fix them once,

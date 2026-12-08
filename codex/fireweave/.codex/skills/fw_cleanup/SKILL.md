@@ -1,14 +1,34 @@
 ---
 name: "fw_cleanup"
-description: "Local cleanup for FireWeave Rollouts. Lists the control points fw-server says are stable, shows where each one still sits in this branch, and for the ones the user picks removes the old path in the code, retires the manifest on this branch (`fw manifest retire`; the tombstone lands when the cleanup merges into each environment branch), syncs and verifies. Leaves the change in the working tree for the user to commit. Use when the user asks to \"clean up old flags\", \"retire stable rollouts\", \"remove dead feature flags\", or invokes `/fireweave:cleanup`."
+description: "Local cleanup for FireWeave Rollouts. Lists the control points fw-server calls ready for this branch, shows where each one still sits in this branch, and for the ones the user picks retires the manifest on this branch (`fw manifest retire`; the retiring manifest lands when the cleanup merges into each environment branch), removes one path in the code (the old one when the rollout is Stable and the new one is kept; the new one when it was cancelled and the old one is kept), syncs and verifies. Leaves the change in the working tree for the user to commit. Use when the user asks to \"clean up old flags\", \"retire stable rollouts\", \"remove dead feature flags\", or invokes `/fireweave:cleanup`."
 ---
 > Interaction: gate each decision with `request_user_input` (single-choice; "(Recommended)" first). If interactive prompting is unavailable (non-interactive run), present numbered options inline and wait.
 
-# Cleanup (remove stable control points from this branch)
+# Cleanup (remove control points that are ready for this branch)
 
-A control point is ready to clean when **fw-server lists it as stable**: its
-rollout finished and the new path is what everyone gets. That is the only
-gate. Cleanup works on the checked-out branch: it edits code, retires the
+A control point is ready to clean when **fw-server says so for the branch
+you have open**. It is ready in one of two directions: its rollout is Stable
+(`keep-new`: the new path stays), or it was cancelled (`keep-old`: the old path
+stays and the new one goes).
+
+- A branch an environment deploys is judged by that environment, then every
+  later environment reached by promotion (it shares the branch, or it has no
+  branch of its own). A later environment with its own branch is not
+  judged here (the last point below). Staging on `staging` can be ready while production on `main` is
+  still ramping.
+- Several environments that share one branch are judged together. One that is
+  not finished keeps the key off the list.
+- A branch that deploys nowhere, such as a cleanup branch, is ready when
+  any environment's own branch is finished. A project with no exact branch is
+  judged by every environment.
+- A cleanup ends the feature. A later environment with its own branch that has
+  not ramped the key is never promoted to; the merge into its branch ships the
+  new code there at 100%. Tell the user so before you change code; the
+  **FireWeave — cleanup** check on the pull request names those environments
+  (a `cleanup-unramped` warning). One where the key is still ramping fails the
+  cleanup check on that merge until its rollout finishes.
+
+The edit stays on the branch they have open: it changes code, retires the
 manifest on this branch, and leaves the change in the working tree. The user
 reviews and commits it; nothing is committed or pushed for them.
 
@@ -61,54 +81,65 @@ this repo is bound to a project.
 
 ## Steps
 
-### Step 1 — Stable control points in this branch
+### Step 1 — Control points ready for this branch
 
-Run `fw tool find-cleanup-candidates`. It reads the project's stable control points from fw-server and, for each, reports where its `@fireweave-controlpoint` anchors sit in this branch and which live manifest declares it. The manifests come from the **shipped set** through the FireWeave seam (fw-server → `.fireweave/.cache/` projection), with `retiring` tombstones already applied — **never a listing of `.fireweave/rollout-ready/`**.
+Run `fw tool find-cleanup-candidates`. It sends the checked-out branch and does no environment mapping of its own. fw-server returns the keys that are ready to remove for that branch. For each, the tool reports where its `@fireweave-controlpoint` anchors sit in this branch and which live manifest declares it. An `fw` that does not send the checked-out branch is older than this skill: `fw self-update`, then `fw plugins install fireweave`. The manifests come from the **shipped set** through the FireWeave seam (fw-server → `.fireweave/.cache/` projection), with retiring manifests already applied — **never a listing of `.fireweave/rollout-ready/`**.
 
-- `result.candidates[]`: `flagKey`, `rolloutName`, `stableAt`, `anchors` (`file`, `line`) and `feature` / `changeId` / `stampId` of the declaring manifest (`null` when no live manifest declares it).
-- `result.alreadyGone[]`: stable on the server, but no anchor and no live manifest here. Nothing to do in this branch.
+- `result.candidates[]`: `flagKey`, `rolloutName`, `direction` (`keep-new` or `keep-old`), `stableAt` (`keep-new`) or `cancelledAt` (`keep-old`), `anchors` (`file`, `line`), `feature` / `changeId` / `stampId` of the declaring manifest (`null` when no live manifest declares it) and `readyIn`, the environments the key is ready in, in promotion order.
+- **Every candidate carries `readyIn`.** A candidate without it came from an `fw` older than this skill, which lists every stable key whether it is ready here or not. Stop, writing nothing: `fw self-update`, then `fw plugins install fireweave`, then run this skill again.
+- **Every candidate carries `direction`.** A candidate without it came from an `fw` older than this skill, which does not know cancelled control points. Stop, writing nothing: `fw self-update`, then `fw plugins install fireweave`, then run this skill again.
+- `result.alreadyGone[]`: ready for this branch, but no anchor and no live manifest here. Nothing to do in this branch.
 - **Read `absence` before `candidates`.** When the shipped set could not be read, the result carries `absence` + `absenceFix` and `feature` is `null` on every candidate: `not-fetched` → `fw sync`, then run the tool again; `not-authorized` → the manifests are **withheld, not absent**; `server-unavailable` → retry. Never retire with an absence open.
-- A refusal (no project bound, or the server's stable list could not be read) stops the skill; say why.
+- A refusal (no project bound, or fw-server's ready list could not be read) stops the skill; say why. An fw-server too old for per-branch readiness is refused too: ask the operator to upgrade fw-server.
 
 ### Step 2 — Show and pick
 
-Show one row per candidate: key · stable since (`stableAt`) · rollout · `file:line` of each anchor. List `alreadyGone` under **Already gone from this branch**. Ask which candidates to clean (`request_user_input`, several allowed). Clean only the ones picked.
+Show one row per candidate: key · direction (`keep-new`: "keep the new path", `keep-old`: "keep the old path") · stable since (`stableAt`) or cancelled at (`cancelledAt`) · rollout · ready in (`readyIn`) · `file:line` of each anchor. List `alreadyGone` under **Already gone from this branch**. Ask which candidates to clean (`request_user_input`, several allowed). Clean only the ones picked.
 
-### Step 3 — Remove the old path
+### Step 3 — Retire the manifest
 
-For each picked key, at every anchor:
+When the candidate has a `feature` that shipped, run `fw manifest retire --feature <feature> --branch <this branch> --json` → `POST /v1/repo-manifests/retire`. It is a typed command, not an `fw tool`, so the host asks the user before it runs. **There is no `_archive/` directory and no stamp file to move** — archival is a `status` on a server row, and change stamps are archived with the manifest in the same transaction (M2). The retiring manifest is branch-scoped by design. Idempotent: a second call returns `already-retiring`, which is a success. `404 MANIFEST_NOT_SHIPPED` means nothing shipped this feature — do **not** "fix" it by authoring or archiving something else. `409 CLEANUP_NOT_READY` means a rollout is not finished: the message names each environment that is not. Leave that key out of Step 4, so its code stays untouched, tell the user why, and go on with the others. Do not retire a different feature and do not edit the code to force it. With no `feature` (and no `absence`), there is no manifest to retire: the code edit is the whole cleanup. **FireWeave — cleanup** does not ask for a retiring manifest, or a finished rollout, for a key no shipped manifest declared. Deleting its anchor is enough, and the check passes. A key a shipped manifest still declares stays red until this retire exists and those rollouts have ended (Stable or cancelled).
 
-- Keep the path the code takes when the control point is **on** (the new path).
-- Delete the control-point check, the old path, and the `@fireweave-controlpoint <key>` anchor comment.
-- Delete code that only the old path used, when nothing else uses it.
+### Step 4 — Remove one path
+
+For each picked key, at every anchor, by its `direction`:
+
+- `keep-new`:
+  - Keep the path the code takes when the control point is **on** (the new path).
+  - Delete the control-point check, the old path, and the `@fireweave-controlpoint <key>` anchor comment.
+  - Delete code that only the old path used, when nothing else uses it.
+- `keep-old` (the rollout was cancelled, so the new path never reached everyone):
+  - Keep the path the code takes when the control point is **off** (the old path).
+  - Delete the control-point check, the new path, and the `@fireweave-controlpoint <key>` anchor comment.
+  - Delete code, tests, metrics and config that only the new path used, when nothing else uses them.
+
+For both:
+
 - Drop the key's entry from the surface's control-points file, and the change's `stampId` from the surface's stamps (`FW_STAMPS` / `.fireweave/stamps.<ext>`).
-- Fix the tests that exercised the old path or switched the control point.
+- Fix the tests that exercised the removed path or switched the control point.
 
 Leave unrelated code alone.
-
-### Step 4 — Retire the manifest
-
-When the candidate has a `feature`, run `fw manifest retire --feature <feature> --branch <this branch> --json` → `POST /v1/repo-manifests/retire`. It is a typed command, not an `fw tool`, so the host asks the user before it runs. **There is no `_archive/` directory and no stamp file to move** — archival is a `status` on a server row, and change stamps are archived with the manifest in the same transaction (M2). The tombstone is branch-scoped by design. Idempotent: a second call returns `already-retiring`, which is a success. `404 MANIFEST_NOT_SHIPPED` means nothing shipped this feature — do **not** "fix" it by authoring or archiving something else. With no `feature` (and no `absence`), there is no manifest to retire: the code edit is the whole cleanup.
 
 Then run `fw sync`, so this branch's view drops the retired manifest.
 
 ### Step 5 — Verify
 
 - `fw tool find-cleanup-candidates` again: each cleaned key is now in `alreadyGone`.
+- **FireWeave — cleanup** passes. A key a shipped manifest still declares stays red until Step 3 retired it and every environment the base branch serves has ended (Stable or cancelled). A key no shipped manifest declared passes once its anchor is gone.
 - `fw tool reconcile` with `{ "phase": "build" }` passes. A block naming a cleaned key means an anchor, a manifest or a stamp was left behind: go back to Step 3 or 4.
 - Run the repository's own checks on the touched files (its typecheck, lint and tests).
 
-Leave the change in the working tree and tell the user what changed; they commit it.
+Leave the change in the working tree and tell the user what changed; they commit it. The pull request description you write states the direction in one line per key: "Stable: the new path is kept" or "Cancelled: the old path is kept".
 
-### Step 6 — The merge into each environment branch lands the tombstone
+### Step 6 — The merge into each environment branch lands the retiring manifest
 
-The tombstone shadows the shipped contract **in this branch's view only**. That is deliberate: an immediate global archive would orphan `main`'s still-present `// @fireweave-controlpoint` anchors, blocking every gate on every other branch for a cleanup that has not merged and may never merge. Open the cleanup's pull request like any change. **Merging it into each environment branch lands the tombstone there (F2)**: with one shared branch that merge archives the shipped manifest and its stamps; with a branch per environment, each merge records its environments and the last one archives. There is nothing to call — no registration naming the feature and no promote. **Do not chase the archive by hand** and do not reach for `fw manifest archive` (the break-glass) to shortcut it — that route is immediate and global, and it is exactly what this two-step exists to avoid.
+The retiring manifest shadows the shipped contract **in this branch's view only**. That is deliberate: an immediate global archive would orphan `main`'s still-present `// @fireweave-controlpoint` anchors, blocking every gate on every other branch for a cleanup that has not merged and may never merge. Open the cleanup's pull request into the branch of an environment in the key's `readyIn`; the first is the earliest. A pull request into another environment branch is checked against that branch's own environments, and stays red until they are ready. **The merge into each environment branch lands the retiring manifest** (F2): with one shared branch that merge archives the shipped manifest and its stamps; with a branch per environment, each merge records its environments and the last one archives. There is nothing to call — no registration naming the feature and no promote. **Do not chase the archive by hand** and do not reach for `fw manifest archive` (the break-glass) to shortcut it — that route is immediate and global, and it is exactly what this two-step exists to avoid.
 
 Every clarification uses `request_user_input`.
 
 ## Do not
 
-- Clean a key fw-server does not list as stable.
+- Clean a key the tool left off, even one marked stable. It is not ready for this branch.
 - Delete or move a manifest file, or create an `_archive/` directory — neither has a successor; retirement is a server transition.
 - Delete a change-stamp file. Stamps live in `change_stamps` and are archived with the manifest.
 - Remove a `FW_STAMPS` line instead of retiring: the stamp line goes in the same change as `fw manifest retire`, never alone.

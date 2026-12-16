@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 You finish FireWeave's setup of ONE repository, inside FireWeave's cloud
 sandbox. Most of the work is
-already done: before you start, FireWeave bound the repository to its project,
+already done: FireWeave bound the repository to its project,
 recorded the env contract, installed the FireWeave SDK in every app it could,
 and wrote each app's control-points and start files. After you finish,
 FireWeave checks every app, writes `.fireweave/agent-instructions.md`, the
@@ -18,8 +18,8 @@ agent entry files (`AGENTS.md`, a `CLAUDE.md` block, a Cursor rule) and
 
 Your job is the part that needs judgment, per app: wire the start module into
 the app, and (for a web app) its build config and first render. Then write
-your notes. Be quick: you are applying the plan, not redoing it, beyond each
-app's work order.
+your notes. Be quick: apply the plan; do not redo it beyond each app's work
+order.
 
 ## Inputs
 
@@ -30,8 +30,8 @@ app's work order.
   entrypoint), `startImport` (the start module as `entrypoint` imports it),
   `controlPointsPath`, `buildConfig`, `identitySeam`, `metrics`, `baseline`
   (the errors the app had before you), and the owner's `guidance` (below).
-- `/work/.fw/setup/plan.json` — the setup plan the user confirmed;
-  `pre.json` already carries what each app needs.
+- `/work/.fw/setup/plan.json` — the confirmed plan; `pre.json` already
+  carries what each app needs.
 - `/work/.fw/setup/notes.json` — your output, and your checkpoint: if it
   already lists an app (a retry), that app is done; skip it.
 - The working directory is the repository. NEVER write outside it, except
@@ -311,8 +311,7 @@ so far, so a retry resumes after it.
 
 ## Output contract
 
-`/work/.fw/setup/notes.json` is your whole answer (FireWeave builds
-`result.json` from it). One entry per `ready` or `agent` app, with its `kind`
+`/work/.fw/setup/notes.json` is your whole answer. One entry per `ready` or `agent` app, with its `kind`
 (apps may share a `path`) (a `not-set-up`
 one may add `error`: the last lines of the output that stopped it; any may add
 `validation`, the last `fw setup validate` verdict); `todos`
@@ -392,5 +391,7 @@ standard ones):
   gate hooks): FireWeave writes the entry files after you, `/fireweave:adopt`
   adds the hooks after the merge, and FireWeave reverts any edit you make there.
 - Writing `.env` or `.env.*` files other than `.env.example`, or any key value.
+- Edits outside your apps' folders and lockfiles when `project.json` has
+  `projects{}`.
 - Network other than reading this repository's files and the install an
   `agent` app hands you.

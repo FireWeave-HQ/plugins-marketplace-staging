@@ -449,8 +449,11 @@ is not empty, write it as it is, each entry with `"rolloutCredentialEnv"` added
 `fw repo declare-surfaces --project <projectId> --json --surfaces @.fireweave/tmp/declare-surfaces.json`.
 A non-zero exit → PARK: on `conflict` name the colliding surface and its
 project; `REPO_NOT_LINKED`: the project does not link this repository (as in
-Step 0d); `unknown command 'declare-surfaces'` means an old `fw` (`fw self-update`).
-Never mint an id to get past it. Put each returned `surfaceId` on its app and run
+Step 0d); `FOLDER_OWNED_ELSEWHERE`: another project in this repository owns
+the folder, so set the app up from that project; `FOLDER_UNCLAIMED`: no project
+owns the folder, so an Owner or Admin adds it to the project's folders under
+Settings, Repositories; `unknown command 'declare-surfaces'` means an old `fw`
+(`fw self-update`). Never mint an id to get past it. Put each returned `surfaceId` on its app and run
 `prepare-local-setup` again: `undeclared` is now empty.
 
 When 3a also ticked apps in other languages, add one entry per such app to the

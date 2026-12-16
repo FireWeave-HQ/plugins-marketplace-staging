@@ -130,7 +130,10 @@ Then initialise's Step 4 with **one** entry in `surfaces`: this app, with
 `prepare-local-setup` carries every surface `project.json` records, unchanged
 and unselected. Declare this app as Step 4 says (one
 `fw repo declare-surfaces` call; the server mints its id), then run
-`prepare-local-setup` again with that id.
+`prepare-local-setup` again with that id. `FOLDER_OWNED_ELSEWHERE` (another project in
+this repository owns the app's folder: set it up from that project) and
+`FOLDER_UNCLAIMED` (no project owns it: an Owner or Admin adds the folder to
+the project under Settings, Repositories) are a PARK, as Step 4 says.
 
 ### 4 — Setup pre
 

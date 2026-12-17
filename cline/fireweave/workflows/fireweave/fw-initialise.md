@@ -1,6 +1,6 @@
 # initialise
 
-> One-time per-repo setup for FireWeave Rollouts. Detects coding agents + language + deploy targets, runs the capability/connection resolver to wire the FireWeave control-points SDK for control points (telemetry is the app's own — initialise DETECTS it, never wires it), wires each NEW surface onto the SDK start profile (one start call first in the entrypoint + a control-points file; existing scaffold surfaces keep their isProd() harness + fw-tracker), installs standing instructions + Cursor dev-loop rules/hooks (so feature work keeps rollout-ready manifests/anchors/stamps in sync), and writes agent links. Use when the user asks to "set up FireWeave rollouts", "initialise rollout-ready", "instrument this repo", or invokes `/fireweave:initialise`. `--reinit` / `--remove`.
+> One-time per-repo setup for FireWeave Rollouts. Detects coding agents + language + deploy targets, runs the capability/connection resolver to wire the FireWeave control-points SDK for control points (telemetry is the app's own — initialise DETECTS it, never wires it), wires each NEW surface onto the SDK start profile (one start call first in the entrypoint + a control-points file; existing scaffold surfaces keep their isProd() harness + fw-tracker), installs standing instructions + Cursor dev-loop rules/hooks (so feature work keeps rollout-ready manifests/anchors/stamps in sync), and writes agent links. Use when the user asks to "set up FireWeave rollouts", "initialise rollout-ready", "instrument this repo", or invokes `/fireweave:initialise`. `--reinit` / `--remove`; `--project <id>` sets up a second project's apps in a repository another project already set up.
 >
 > _User-triggered (Cline does not auto-activate workflows). Run with `/fw-initialise.md`._
 >
@@ -19,8 +19,8 @@ and the stamps aligned before the pull request that ships a change. It does NOT
 wrap existing code, and it wires **no telemetry**: the app's observability SDK
 is the app's own.
 
-**TypeScript servers and web apps run FireWeave's setup core, in this
-checkout.** It is the cloud setup's own code, driven locally: the cloud's
+**Every new app, in any of the eight languages, runs FireWeave's setup core,
+in this checkout.** It is the cloud setup's own code, driven locally: the cloud's
 analysis (`setup-analyze`), the same plan file (`prepare-local-setup`),
 `setup-pre` and `setup-post` with the local driver, and the same per-app steps
 as `/fireweave:ci-initialise`. A local run and a cloud setup pull request write
@@ -34,7 +34,7 @@ target repository:
 
 | File                      | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `other-languages.md`      | The steps for apps in Python, Go, Java, Rust, Dart and Swift, and for scaffold surfaces (Step 8), with the per-language reference, the harness templates' map and the scan scope                                                                                                                                                                                                                                                                                                                     |
+| `other-languages.md`      | The steps for scaffold surfaces (an app that already carries `fw-harness.*`), Step 8, with the per-language reference, the harness templates' map and the scan scope                                                                                                                                                                                                                                                                                                                                 |
 | `templates.md`            | The agent-instructions template and the entry templates. FireWeave renders them (`setup-post`, `render-entries`); only `other-languages.md` Step 7 copies from it                                                                                                                                                                                                                                                                                                                                    |
 | `harness/<surface>/*.tpl` | Scaffold-surface templates, used only by `other-languages.md` Step 4: `fw-harness.ts.tpl`, `fw-providers.ts.tpl`, `fw-tracker.ts.tpl` (ts-server, web); `fw_harness.py.tpl`, `fw_providers.py.tpl`, `fw_tracker.py.tpl`; `fw_harness.go.tpl`, `fw_providers.go.tpl`, `fw_tracker.go.tpl`; `fw_harness.rs.tpl`, `fw_providers.rs.tpl`, `fw_tracker.rs.tpl`; `FwHarness.java.tpl`, `FwProviders.java.tpl`, `FwTracker.java.tpl`; `FwHarness.swift.tpl`, `FwProviders.swift.tpl`, `FwTracker.swift.tpl` |
 
@@ -283,8 +283,11 @@ PARK.
 **0d — Setup plan (ADR-028, ONB-D9).** Once the bind holds, ask FireWeave
 whether this repository was already analysed and planned in the web app:
 `fw tool get-setup-plan` with the input `{ "projectId": "<projectId>", "repo": "<owner/name>" }`
-(`projectId` from `.fireweave/project.json`, `owner/name` from the `origin`
-remote). Over the CLI profile, like every Step 0 call — read only, writes
+(`projectId` is the target project's: from `.fireweave/project.json` in a
+single-project repository, else see **A second project in a shared repository**;
+`owner/name` from the `origin` remote). Its answer also names the project
+(`projectName`) and the `folders` it owns of the repository (`null`: the whole
+repository). Over the CLI profile, like every Step 0 call — read only, writes
 nothing.
 
 - exit `1` with `result.code` `SETUP_PLAN_NOT_FOUND` (HTTP 404) — no plan:
@@ -341,12 +344,57 @@ nothing.
 The tool-manifest check ran in 0.00: every tool this skill's **Tool manifest**
 names is in `fw tool list --json`.
 
+## A second project in a shared repository (`--project <id>`)
+
+Several FireWeave projects can set up one repository, each owning folders of it
+(ADR-050). The **target project** of a run is, in order: `--project <id>`; the
+project `.fireweave/project.json` binds at its top level (a single-project
+repository); in a shared file (`"version": 3`), the one whose folders hold the
+apps Step 3a ticks. A run is **shared** when the target is not the project the
+file binds at its top level, or the file is version 3. Every `<projectId>` in
+this skill is the target project's id.
+
+A shared run is a **join**: it writes only inside the target project's own
+folders, its own `projects{}` entry and its own apps' agent files, and leaves
+every repository-wide file as it is: the coding agents, their hooks, the allow
+rules, the shared instruction text and every top-level `project.json` key are
+the repository's, set by its first setup or `/fireweave:adopt`. The same rule
+checks a cloud join. What differs from a single-project run:
+
+- **Before Step 0d:** the repository's first project must have its setup merged
+  into this branch (`.fireweave/project.json` at `HEAD` binds a project). Run
+  `fw sync`: it records, in this checkout, the folders every project owns and the
+  repository's coding agents. Then set `--project` to the target.
+- **0d** reads the setup plan for the target project. Its `projectName` and
+  `folders` are the ones to use; on `SETUP_PLAN_NOT_FOUND` the folders come from
+  `fw sync` and the name from the person.
+- **3a** offers only apps inside the target project's folders, in any of the
+  eight languages; a scaffold surface (one that already carries
+  `fw-harness.*`) is not offered on a shared run: Step 8 never runs there,
+  because it binds the project into the shared file. **3b is not asked:** the agents are the repository's, and the plan file takes them from
+  `fw sync`.
+- **3c, 3d, 9.4 and 9.5** use the target project's id.
+- **Step 4** adds `"project": { "projectId": "<target>", "projectName": "<name>" }`
+  to `prepare-local-setup.json` and declares the apps with
+  `fw repo declare-surfaces --project <target>`.
+- **Step 7 and 9.3** install no hook and write no allow rule. When the
+  repository's hooks are missing, the result carries a to-do naming
+  `/fireweave:adopt`: tell the person.
+- **PARK**, writing nothing, when `prepare-local-setup` refuses: "run `fw sync`"
+  (this checkout does not know the project's folders yet); "links the whole
+  repository" or "owns no folders" (an Owner or Admin sets the project's folders
+  under Settings, Repositories); "has not committed its setup" (merge the first
+  project's setup into this branch first); "rebound ... and not committed"
+  (`git checkout .fireweave/project.json`, then run again). **Never run
+  `fw select-project` to switch the target:** it rebinds a repository to the
+  other project instead of adding one.
+
 ## Steps
 
-| App                                                                                                    | Path                                                           |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| a TypeScript server (`ts-server`) or a web app (`web`)                                                 | the setup core: Steps 1–7, then 9                              |
-| Python, Go, Java, Rust, Dart or Swift, or a scaffold surface (one that already carries `fw-harness.*`) | Steps 1–3 here, then Step 8: `other-languages.md`, then Step 9 |
+| App                                                                                          | Path                                                           |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| an app in any language (`ts-server`, `web`, `python`, `rust`, `swift`, `go`, `java`, `dart`) | the setup core: Steps 1–7, then 9                              |
+| a scaffold surface (one that already carries `fw-harness.*`)                                 | Steps 1–3 here, then Step 8: `other-languages.md`, then Step 9 |
 
 The run's files live under `.fireweave/tmp/setup/` (git-ignored): `plan.json`,
 `pre.json`, `notes.json` and `result.json`, plus the run's checkpoints. Only the
@@ -376,8 +424,10 @@ A setup plan from Step 0d answers each question it covers (name it
   with its verdict, then one multi-select: pre-tick exactly the rows with
   `preselect: true`; leave the others unticked but selectable. An app already in
   `.fireweave/project.json` `surfaces[]` is set up: leave it out unless this is
-  `--reinit`. Never declare an app the person did not tick.
-- **b. Coding agents** (`teamAgents`). One multi-select,
+  `--reinit`. Never declare an app the person did not tick. On a shared run,
+  offer only the apps inside the target project's folders.
+- **b. Coding agents** (`teamAgents`). **Not asked on a shared run** (the
+  repository's agents are kept). Otherwise one multi-select,
   _"Which coding agents will the team use in this repo?"_, pre-ticked from
   `teamAgents`. **V1 full-materialize options:** `claude` and `cursor` get the
   entry files and the hooks; `codex` and `cline` are link-only experimental and
@@ -410,8 +460,8 @@ The SDK channel is Step 0.0's, never asked.
 
 ### 4 — Write the plan and declare the apps
 
-Write to `.fireweave/tmp/prepare-local-setup.json`, for the `ts-server` and
-`web` apps ticked in 3a:
+Write to `.fireweave/tmp/prepare-local-setup.json`, for every app ticked in 3a
+that is not a scaffold surface:
 
 ```json
 {
@@ -428,14 +478,16 @@ Write to `.fireweave/tmp/prepare-local-setup.json`, for the `ts-server` and
   ],
   "environments": [{ "slug": "production", "tier": "production" }],
   "teamAgents": ["<3b>"],
+  "project": { "projectId": "<target>", "projectName": "<its name>" },
   "channel": "<Step 0.0's channel>",
   "metrics": "<3d>",
   "autoRampEnabled": "<3d: automation.autoRampEnabled, true or false>"
 }
 ```
 
-`surfaceId` is the one `.fireweave/project.json` records for that app root and
-kind, or `null`. Add `"startDir"` (a repo-relative folder) to an app only when
+Leave `project` out unless the run is shared (it names the target project, and a
+shared run's `teamAgents` is ignored). `surfaceId` is the one
+`.fireweave/project.json` records for that app root and kind, or `null`. Add `"startDir"` (a repo-relative folder) to an app only when
 the repository's own rules keep FireWeave's start and control-points files out
 of `<app>/src/fireweave` (for example, `src/` may hold only fixed folders):
 ask the person where they go. A folder an earlier run recorded is kept without
@@ -459,7 +511,7 @@ Settings, Repositories; `unknown command 'declare-surfaces'` means an old `fw`
 (`fw self-update`). Never mint an id to get past it. Put each returned `surfaceId` on its app and run
 `prepare-local-setup` again: `undeclared` is now empty.
 
-When 3a also ticked apps in other languages, add one entry per such app to the
+When 3a also ticked scaffold surfaces, add one entry per such app to the
 same `declare-surfaces.json`, built as `other-languages.md` Step 3f says, so
 this one call carries every surface. Hold their ids for Step 8.
 
@@ -697,7 +749,9 @@ Write `{ "perEnvironmentRegistration": <3d's value, false when absent> }` to
 each app, writes `.fireweave/agent-instructions.md` and
 `.fireweave/instructions/`, the agent entry files (as `fw tool render-entries`
 does), the allow rules, FireWeave's coding-agent hooks for `claude` and
-`cursor` (as `fw tool install-agent-hooks` does) and the git pre-push hook, and
+`cursor` (as `fw tool install-agent-hooks` does) and the git pre-push hook (a
+shared run writes no allow rule and no hook, and undoes any write outside the
+project's folders with a to-do), and
 reverts only the agent wiring setup itself changed: never a file that was
 uncommitted before Step 5 (that gets a to-do). Its result
 (`.fireweave/tmp/setup/result.json`) carries `status`, each app's `outcome`,
@@ -708,16 +762,18 @@ When it refuses (notes that break the contract, or an app missing from
 notes, correct `notes.json` and run Step 7 again. For a missing app, rerun from
 Step 4 (`prepare-local-setup`), then Steps 5 to 7.
 
-### 8 — Other languages
+### 8 — Scaffold surfaces
 
-When Step 3a ticked apps that are not `ts-server` or `web`, follow
-`other-languages.md` for them now, then come back for Step 9.
+When Step 3a ticked a scaffold surface (an app that already carries
+`fw-harness.*`), follow `other-languages.md` for it now, then come back for
+Step 9. Never on a shared run: a scaffold surface binds the project into the
+shared file, so it is not offered there (see **A second project in a shared
+repository**).
 
 ### 9 — Finalise
 
-1. **Repo state.** Write `{ "fields": <result.repoState> }` (plus the other
-   languages' fields from Step 8; only those when no `ts-server` or `web` app
-   ran setup post) to `.fireweave/tmp/update-repo-state.json` and
+1. **Repo state.** Write `{ "fields": <result.repoState> }` (plus the scaffold
+   surfaces' fields from Step 8; only those when no app ran setup post) to `.fireweave/tmp/update-repo-state.json` and
    run `fw tool update-repo-state --input-file .fireweave/tmp/update-repo-state.json`.
    It is the one writer of `sourceRoots`, `scanExclude`, `teamAgents`,
    `installedInto`, `language`, `strategy` and `sdkDev`: never hand-write them
@@ -731,7 +787,8 @@ When Step 3a ticked apps that are not `ts-server` or `web`, follow
    every file and script is `current` and `checks` is empty. A `modified` file
    (someone edited FireWeave's entry): ask, and on yes run it with
    `"mode": "install"` and `"editedHooks": "replace"`. Anything else is a to-do
-   for the person.
+   for the person. A shared run never installs hooks: it runs the check only, and
+   hooks that are missing are a to-do naming `/fireweave:adopt`.
 4. **Browser keys** (each `web` app set up, each production-tier environment):
    `fw tool issue-browser-key --input-file .fireweave/tmp/issue-browser-key.json --write-to .fireweave/tmp/browser-key-<slug>`
    with `{ "projectId", "surfaceId", "environment": "<slug>" }`. `issued` → the
@@ -767,7 +824,7 @@ FireWeave's ruleset, and never merge with `gh pr merge --admin` for the user.
 
 ## `--reinit` and `--remove`
 
-**`--reinit`** runs the Steps again with the apps the repository already records ticked in 3a, each with its recorded `surfaceId` (the setup core keeps the person's control-points file and start options; `other-languages.md` covers the rest: environments, `record-rollout-env-contract`, harness/tracker/strategy, manifest credential-env fields, API build script), **and refreshes the dev-loop artifacts for the resolved refresh set** — the entry files (`setup-post`, or `fw tool render-entries` with `{ "teamAgents": [<the set>] }` when no app is re-run) and the coding-agent hooks (`fw tool install-agent-hooks` with `{ "mode": "install", "hosts": [<every agent in the set the installer knows: claude, cursor, codex, gemini, copilot, kiro, cline>] }`; it re-creates a missing or non-executable script). **Refresh-set resolution (N1 — absent ≠ empty).** `teamAgents` and `installedInto[]` live only in the server row: run `fw sync`, then read them from `repoState` in `.fireweave/.cache/repo-state.json`; `project.json` never carries them.
+**`--reinit`** runs the Steps again with the apps the repository already records ticked in 3a, each with its recorded `surfaceId` (the setup core keeps the person's control-points file and start options; `other-languages.md` covers scaffold surfaces: environments, `record-rollout-env-contract`, harness/tracker/strategy, manifest credential-env fields, API build script), **and refreshes the dev-loop artifacts for the resolved refresh set** — the entry files (`setup-post`, or `fw tool render-entries` with `{ "teamAgents": [<the set>] }` when no app is re-run) and the coding-agent hooks (`fw tool install-agent-hooks` with `{ "mode": "install", "hosts": [<every agent in the set the installer knows: claude, cursor, codex, gemini, copilot, kiro, cline>] }`; it re-creates a missing or non-executable script). **Refresh-set resolution (N1 — absent ≠ empty).** `teamAgents` and `installedInto[]` live only in the server row: run `fw sync`, then read them from `repoState` in `.fireweave/.cache/repo-state.json`; `project.json` never carries them.
 
 1. If `teamAgents` is a **present** array (including `[]`) → use it as-is. An explicit empty array means refresh **no** agent loops (intentional post-`--remove`).
 2. If `teamAgents` is **absent** (pre-teamAgents initialisation) → **never** treat that as `[]`. Derive the set from (a) agents implied by remaining `installedInto[]` paths (e.g. `.cursor/rules/fireweave-rollout-ready.mdc` / `.cursor/hooks/fireweave-rollout-*.sh` → `cursor`; `CLAUDE.md` / `.claude/hooks/rollout-build-gate-stop.sh` / `.claude/settings.json` → `claude`) and (b) disk markers that already carry FireWeave standing-loop artifacts (FireWeave's block in `AGENTS.md` or `CLAUDE.md` / the FireWeave Cursor rule / a hook entry naming `.fireweave/hooks/agent-gate.sh` — **not** bare `.cursor/` or `.claude/` alone). Write the resolved sorted set back as `teamAgents`, then refresh that set.

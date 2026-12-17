@@ -66,6 +66,16 @@ up yet: run `/fireweave:initialise` instead, and write nothing. Run `fw sync`,
 then read `teamAgents` from `repoState` in `.fireweave/.cache/repo-state.json`
 (the server row; `project.json` never carries it).
 
+**A shared repository** (`"version": 3`, several projects). The skill takes an
+optional `--project <id>`, the **target project** that gets the app: when it is
+absent, the project whose folders hold the app Step 1 picks (a path in no
+project's folders is a PARK). In that file count only the target project's
+`surfaces[]` entries (`"project": "<id>"`) for the check above, and an app
+root another project's entry records is that project's. The run is a join, as
+in initialise's **A second project in a shared repository**: it writes only
+inside the target project's folders, installs no hook and writes no allow rule,
+and every `<projectId>` below is the target's.
+
 ## Initialise's core
 
 Steps 3 to 7 below run initialise's own steps for one app. Read them from
@@ -110,10 +120,8 @@ point at (`pyproject.toml` or `requirements*.txt` Python, `go.mod` Go,
 `ts-server` or `web` for a folder whose `manifests` lack `package.json`: it is
 source of its parent package, and its start call would fail that app.
 
-| Kind                                  | Path                                                                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ts-server` or `web`                  | Steps 3–7 here                                                                                                                                   |
-| Python, Go, Java, Rust, Dart or Swift | stop here and run `/fireweave:initialise`, ticking only this app in its Step 3a: initialise leaves the apps already set up out unless `--reinit` |
+Every kind (`ts-server`, `web`, `python`, `rust`, `swift`, `go`, `java`, `dart`)
+runs Steps 3–7 here, on a single project's repository and on a shared one.
 
 ### 3 — Plan, one app
 
@@ -125,10 +133,13 @@ code) and **f** (package manager). Do not ask **a** (Step 1 picked the app) or
 **b**: `teamAgents` is Step 0.2's; ask **b** only when it is absent.
 
 Then initialise's Step 4 with **one** entry in `surfaces`: this app, with
-`"surfaceId": null`. Never list the apps already set up:
+`"surfaceId": null`. On a shared repository add
+`"project": { "projectId": "<target>", "projectName": "<its name>" }` too.
+Never list the apps already set up:
 `prepare-local-setup` carries every surface `project.json` records, unchanged
 and unselected. Declare this app as Step 4 says (one
-`fw repo declare-surfaces` call; the server mints its id), then run
+`fw repo declare-surfaces` call, with `--project <target>` on a shared
+repository; the server mints its id), then run
 `prepare-local-setup` again with that id. `FOLDER_OWNED_ELSEWHERE` (another project in
 this repository owns the app's folder: set it up from that project) and
 `FOLDER_UNCLAIMED` (no project owns it: an Owner or Admin adds the folder to
@@ -157,9 +168,11 @@ surface.
    the recorded scan scope (an empty scope is the whole repository and stays
    so). `outcome: 'refused'` → PARK.
 2. **Hooks are current:** initialise's Step 9.3 (`fw tool install-agent-hooks`
-   in check mode).
+   in check mode). On a shared repository this is only a check: hooks that are
+   missing are a to-do naming `/fireweave:adopt`, never an install.
 3. **Browser keys**, when the app is `web`: initialise's Step 9.4
-   (`fw tool issue-browser-key`), for this app's `surfaceId`.
+   (`fw tool issue-browser-key`), for this app's `surfaceId` and the target
+   project's id.
 4. **Tell the person**: the app's outcome, every to-do, the files changed
    (`filesChanged`), that the apps already set up were left as they were, and
    that nothing is committed: review the working tree and commit it.

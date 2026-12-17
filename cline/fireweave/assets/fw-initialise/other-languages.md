@@ -1,14 +1,17 @@
 > Interaction: gate each decision with `ask_followup_question` (one question per call; supply an `<options>` array). For multi-question groups, ask sequentially.
 
-# Initialise — other languages and scaffold surfaces
+# Initialise — scaffold surfaces
 
-`SKILL.md` sets up TypeScript servers and web apps with FireWeave's setup core.
-This file is the rest: apps in Python, Go, Java, Rust, Dart and Swift, and
-scaffold surfaces (an app that already carries `fw-harness.*`). Run it after
-the core (`SKILL.md` Step 8), for those apps only. Step 0, the repo gate, the
+`SKILL.md` sets up every new app, in all eight languages, with FireWeave's
+setup core. This file is the rest: scaffold surfaces (an app that already
+carries `fw-harness.*`). Run it after the core (`SKILL.md` Step 8), for those
+apps only. Step 0, the repo gate, the
 coding agents, the environments and the setup plan's answers already ran in
 `SKILL.md`: do not ask them again. The agent-instructions template and the SDK
 configuration sections it names are in `templates.md` beside this file.
+
+This file is never used on a shared run (`SKILL.md`, **A second project in a
+shared repository**): it binds the project into the shared file.
 
 ## Steps (other languages)
 

@@ -451,6 +451,13 @@ A setup plan from Step 0d answers each question it covers (name it
   and setup post adds the to-do.
 - **f. Package manager**, per app: `packageManagers[<app root>]`; ask when there
   is none or more than one.
+- **g. Key variable**, per app with no `surfaceId`, only on a shared run: which
+  variable the app reads its key from, so two projects' apps never share one.
+  Offer the default (`FIREWEAVE_KEY`, or `FIREWEAVE_BROWSER_KEY` for a web, Flutter
+  or Swift app) and `<default>_<APP_SLUG>`, the slug being the app root in capitals
+  with each run of other characters one `_` (`apps/orders-api` →
+  `FIREWEAVE_KEY_APPS_ORDERS_API`). Suffixed is the pre-selected answer. Not
+  asked on a first run, nor for an app that already has a `surfaceId`.
 
 The SDK channel is Step 0.0's, never asked.
 
@@ -481,7 +488,8 @@ that is not a scaffold surface:
 }
 ```
 
-Leave `project` out unless the run is shared (it names the target project, and a
+On a shared run each app without a `surfaceId` also carries `"keyVariable"`:
+`"base"` or `"suffixed"`, always written out from 3g. Leave `project` out unless the run is shared (it names the target project, and a
 shared run's `teamAgents` is ignored). `surfaceId` is the one
 `.fireweave/project.json` records for that app root and kind, or `null`. Add `"startDir"` (a repo-relative folder) to an app only when
 the repository's own rules keep FireWeave's start and control-points files out
@@ -494,9 +502,11 @@ surface the repository already records carried unchanged) and starts the run
 over.
 
 **The server mints every surface id; you never do.** When `result.undeclared`
-is not empty, write it as it is, each entry with `"rolloutCredentialEnv"` added
-(`FIREWEAVE_KEY` for `ts-server`, `FIREWEAVE_BROWSER_KEY` for `web`), to
-`.fireweave/tmp/declare-surfaces.json` and run **one**
+is not empty, write it as it is, to
+`.fireweave/tmp/declare-surfaces.json` (an entry may carry
+`"initialCredentialEnv"`, the name chosen in 3g, which the registry records only
+when it inserts the app), adding `"rolloutCredentialEnv"` to an entry that has
+neither (`FIREWEAVE_KEY` for `ts-server`, `FIREWEAVE_BROWSER_KEY` for `web`), and run **one**
 `fw repo declare-surfaces --project <projectId> --json --surfaces @.fireweave/tmp/declare-surfaces.json`.
 A non-zero exit → PARK: on `conflict` name the colliding surface and its
 project; `REPO_NOT_LINKED`: the project does not link this repository (as in
@@ -504,7 +514,8 @@ Step 0d); `FOLDER_OWNED_ELSEWHERE`: another project in this repository owns
 the folder, so set the app up from that project; `FOLDER_UNCLAIMED`: no project
 owns the folder, so an Owner or Admin adds it to the project's folders under
 Settings, Repositories; `unknown command 'declare-surfaces'` means an old `fw`
-(`fw self-update`). Never mint an id to get past it. Put each returned `surfaceId` on its app and run
+(`fw self-update`). Never mint an id to get past it. Put each returned `surfaceId` on its app, and the `rolloutCredentialEnv` it returns
+as `"credentialEnv"` (the registry's name for the app wins), and run
 `prepare-local-setup` again: `undeclared` is now empty.
 
 When 3a also ticked scaffold surfaces, add one entry per such app to the
@@ -549,14 +560,15 @@ in your reply as a file path and the exact line you read, never a guess:
   import, and its style (ES module or CommonJS).
 - c. Start module: `<startPath>` exists, and the import path to it from the
   entrypoint. `startImport` null or different: use the path you worked out.
-- d. `web`: the build config's style (`import` or `require`), the line its
-  plugin list starts on, and the line that first renders the app.
+- d. `web`: the line where the browser gets config at runtime, if any; the
+  build config's style (`import` or `require`) and the line its plugin list
+  starts on; and the line that first renders the app.
 
 After you edit, re-read each changed file and check every line you added:
 
 - A relative import points at a file that exists.
 - A package import is the SDK from (a), on a subpath this skill names for the
-  kind. Any other: remove it.
+  kind, or the runtime config of 3. Any other: remove it.
 - There is still one of what you added to: one plugin list, one first render.
 
 **1. Find the entrypoint** when `entrypoint` is null: the module the app's
@@ -576,7 +588,11 @@ explore further than that. Record it in your notes.
   import sorter over a start call.
 
 `kind` decides the steps. `startPath` null means the start call goes in the
-entrypoint itself. Do not edit `<startPath>` or `<controlPointsPath>`.
+entrypoint itself. Do not edit `<controlPointsPath>`, nor `<startPath>` beyond
+the runtime `start()` options of 3 and their import.
+When pre.json gives `keyOption`, write its `option` where the key is read (the
+start call's options; web: the build helper's call) and its `import` unless the
+file has it. A web runtime key reads `credentialEnv` instead.
 
 **2. `ts-server`.** The entrypoint's FIRST import is the start module:
 
@@ -607,15 +623,23 @@ import { ready } from '<startImport>';
 ready.then(() => createRoot(el).render(<App />));
 ```
 
-- Build config (`buildConfig`). Vite, SvelteKit, React Router 7, Nuxt, Astro:
-  `fireweave()` from `@fireweaveai/web-sdk/vite` in its plugins (Nuxt and
-  Astro under `vite: { plugins: [...] }`). Next.js:
+- Runtime key. Only when (d) cites a line where the browser gets config at
+  runtime (read by the server at start or per request, or fetched by the
+  browser; never `import.meta.env`, `NEXT_PUBLIC_*` or another build inline)
+  and that config can carry the app's key variable (`credentialEnv`, else
+  `FIREWEAVE_BROWSER_KEY`): add no build
+  plugin. The `start()` call takes `key:` from that config, `url:` too when the
+  app sets `FIREWEAVE_URL`, and `environment: 'development'` only under the
+  app's dev flag, never unconditionally. An async config load: `ready` chains
+  on it. Angular, Parcel, Create React App have no build plugin: always the
+  same options from the app's own config.
+- Build config (`buildConfig`), every other app. Vite, SvelteKit, React Router
+  7, Nuxt, Astro: `fireweave()` from `@fireweaveai/web-sdk/vite` in its plugins
+  (Nuxt and Astro under `vite: { plugins: [...] }`). Next.js:
   `compiler: { define: fireweaveDefine() }` in `next.config`
   (`@fireweaveai/web-sdk/define`); never a `webpack()` DefinePlugin hook,
   which fails Next 16's default Turbopack build. webpack, esbuild, Rollup:
-  `fireweaveDefine()` through the bundler's define plugin. Angular, Parcel,
-  Create React App: no build plugin; pass `key` and `environment` to `start()`
-  at runtime, from the app's own config.
+  `fireweaveDefine()` through the bundler's define plugin.
 - Named entries. SvelteKit: `src/hooks.client.ts`. Next.js:
   `instrumentation-client.ts` (Next ≥ 15.3) or a `'use client'` provider in the
   fireweave directory, wrapping `{children}` in `app/layout.tsx`. React Router
@@ -753,6 +777,13 @@ uncommitted before Step 5 (that gets a to-do). Its result
 (`.fireweave/tmp/setup/result.json`) carries `status`, each app's `outcome`,
 `todos`, `repoState` and `filesChanged`.
 
+A Flutter or Swift app was declared with no key variable, because only setup pre
+knows whether it is a server or a client, and an app already on file keeps the name
+it has. When an app's `.fireweave/tmp/setup/pre.json` entry has a `credentialEnv`,
+run `fw repo declare-surfaces` once more for those apps, each with its `surfaceId`
+and `"rolloutCredentialEnv": "<credentialEnv>"`: the registry fills an empty name
+and keeps any other, so the project's Deploy secrets page names the variable.
+
 When it refuses (notes that break the contract, or an app missing from
 `.fireweave/project.json`), it has written nothing: fix what it names. For
 notes, correct `notes.json` and run Step 7 again. For a missing app, rerun from
@@ -789,7 +820,9 @@ repository**).
    `fw tool issue-browser-key --input-file .fireweave/tmp/issue-browser-key.json --write-to .fireweave/tmp/browser-key-<slug>`
    with `{ "projectId", "surfaceId", "environment": "<slug>" }`. `issued` → the
    key is in that git-ignored file, never printed: hand it to that
-   environment's build destination as `FIREWEAVE_BROWSER_KEY` (set it there
+   environment's build destination as the app's `rolloutCredentialEnv` in
+   `.fireweave/project.json` (`FIREWEAVE_BROWSER_KEY` by default), or to its
+   deployment environment when the app's `start()` reads the key at runtime (set it there
    only on the person's explicit yes), then delete the file; `exists` → the
    person reuses the key they stored, or on explicit yes run it again with
    `"rotate": true`; `fallback-portal` → the portal's **Browser keys** panel.
@@ -801,7 +834,8 @@ repository**).
    **Never report `migrated` to make the page green.** A non-zero exit: say the
    project page still warns; do not PARK.
 6. **Tell the person**, in this order: each app's outcome; every to-do
-   (`deploy-secret`: set `FIREWEAVE_KEY`, a project key from the portal's
+   (`deploy-secret`: set the app's key variable (`FIREWEAVE_KEY`, or its
+   `credentialEnv`), a project key from the portal's
    **Project settings → API keys**, in that environment's deploy destination;
    `env-var`, `required-check`, `browser-key`, `merge-onward`, `other` as they
    read); the merge gate (below); the files changed (`filesChanged`), and that

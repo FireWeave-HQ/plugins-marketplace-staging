@@ -459,7 +459,7 @@ rewrite an existing manifest's `api` as a drive-by, and do not write
 For a **web** surface use `harness.surface: "web"`, `harness.controlPoints.sdk: "web"`, `rolloutCredentialEnv: "PUBLIC_FW_PROJECT_API_KEY"`, and the web harness path.
 <!-- /setup-author -->
 
-For a **package** surface the harness block says so: `"kind": "package"`, `path` = the surface's entrypoint (the file carrying the start call), `rolloutCredentialEnv` = `"FIREWEAVE_KEY"` (server profile) or `"FIREWEAVE_BROWSER_KEY"` (client profile), `controlPoints.devProvider: "control-points-file"`, and `controlPoints.sdk` `"server"` or `"web"` (a client profile's synchronous reads).
+For a **package** surface the harness block says so: `"kind": "package"`, `path` = the surface's entrypoint (the file carrying the start call), `rolloutCredentialEnv` = the surface's `rolloutCredentialEnv` in `.fireweave/project.json` (`"FIREWEAVE_KEY"` for a server profile and `"FIREWEAVE_BROWSER_KEY"` for a client profile, unless a joining project chose its own name), `controlPoints.devProvider: "control-points-file"`, and `controlPoints.sdk` `"server"` or `"web"` (a client profile's synchronous reads).
 
 **RAMP-1 — off until ramp:** boolean `controlPoints[].default` MUST be `false`. Eval sites MUST use `fw.controlPoints.getBooleanValue(key, false, …)`. Prod-tier ON is the ramp (or an explicit PostHog kill-switch at 100%), never the call-site default.
 
@@ -567,12 +567,12 @@ Empty values count as unset. The browser itself reads no environment.
 | `mode`          | —                                                                                                            | inferred            | You must force `'local'` (no network, values from the control-points file) or `'remote'`. `'remote'` without a key fails. `'local'` ignores any key.                                       |
 | `environment`   | `FIREWEAVE_ENV`, then `APP_ENV`; the dev server and Vitest also use Vite's mode (`/define`: then `NODE_ENV`) | —                   | The build names its environment another way: `fireweave({ environment: process.env.DEPLOY_STAGE })`.                                                                                       |
 | `url`           | `FIREWEAVE_URL`                                                                                              | from the SDK build  | A self-hosted fw-server, or a same-origin proxy path such as `/fw`. A staging SDK build (`x.y.z-rc.N`) calls `staging-app-server.fireweave.ai`; any other calls `app-server.fireweave.ai`. |
-| `key`           | `FIREWEAVE_BROWSER_KEY`                                                                                      | —                   | Almost never in code: the build variable is the normal path. Browser keys only (`fw_public_…`).                                                                                            |
+| `key`           | `FIREWEAVE_BROWSER_KEY`                                                                                      | —                   | In code only when read from the app's runtime config. Browser keys only (`fw_public_…`).                                                                                                   |
 | `persistence`   | —                                                                                                            | `'localStorage'`    | Consent: `'memory'` stores nothing until `fw.setPersistence('localStorage')`.                                                                                                              |
 | `deviceId`      | —                                                                                                            | stored `dev_<uuid>` | Reuse the analytics anonymous id as FireWeave's anonymous key.                                                                                                                             |
 
-`FIREWEAVE_BROWSER_KEY` belongs in the **build** environment (CI, the host's build settings), never
-in a developer `.env`: a key there makes `vite dev` call fw-server instead of serving the control-points file.
+`FIREWEAVE_BROWSER_KEY` belongs in the **build** environment (CI, the host's build settings), or the
+runtime one when `start()` takes `key:` from the app's runtime config (no build helper); never in a developer `.env`: a key there makes `vite dev` call fw-server instead of serving the control-points file.
 `VITE_FW_PROJECT_API_KEY` and `PUBLIC_FW_PROJECT_API_KEY` are no longer read.
 
 ### How the mode is chosen
@@ -580,8 +580,9 @@ in a developer `.env`: a key there makes `vite dev` call fw-server instead of se
 1. `mode` option set → that mode.
 2. A browser key is present → **remote** (fw-server decides every value).
 3. No key, and the environment name is `development`, `dev`, `local` or `test` → **local**
-   (values from `<control-points-path>`; nothing is sent anywhere). `vite dev` and Vitest are local by default.
-4. Anything else → the **build fails**, naming `FIREWEAVE_BROWSER_KEY`. A production build never
+   (values from `<control-points-path>`; nothing is sent anywhere). `vite dev` and Vitest are local by default
+   (runtime key: pass a dev `environment`).
+4. Anything else → the **build fails** (runtime key: defaults), naming `FIREWEAVE_BROWSER_KEY`. A production build never
    becomes local because of `--mode development`.
 
 ### Rules for agents
@@ -598,14 +599,14 @@ in a developer `.env`: a key there makes `vite dev` call fw-server instead of se
   sign-in, re-render through `fw.subscribe(...)`.
 - **Never** put a key or URL value in code or any committed file. Never use a server key
   (`project-api-key_…`) or `FIREWEAVE_KEY` in browser code, and never add `FIREWEAVE` to `envPrefix`.
-  The build fails on all of these.
+  The build helper fails the build on all of these.
 - **Debugging:** `fw.status()` shows the state, mode and why, the channel, the host, where the key
   came from (never the key) and a `problem`: `missing-key`, `server-key`, `wrong-key-family`,
   `insecure-url`, `key-rejected` (fw-server refused the key) or `unreachable` (offline, an ad
   blocker, a firewall or a CSP `connect-src` rule; a same-origin proxy through `FIREWEAVE_URL` fixes
   most of these). A line starting `[fireweave:local]` means local mode.
 - Do not change `<start-path>` or `<build-config>` options to fix a failing local run. Set
-  `FIREWEAVE_ENV=development` for that run instead, unless the user asks for an override.
+  `FIREWEAVE_ENV=development` for that run instead (build helper), unless the user asks for an override.
 ```
 
 ### Python — placeholders `<entrypoints>`, `<control-points-path>`

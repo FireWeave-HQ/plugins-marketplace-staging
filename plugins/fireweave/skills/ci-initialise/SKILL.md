@@ -127,14 +127,15 @@ in your reply as a file path and the exact line you read, never a guess:
   import, and its style (ES module or CommonJS).
 - c. Start module: `<startPath>` exists, and the import path to it from the
   entrypoint. `startImport` null or different: use the path you worked out.
-- d. `web`: the build config's style (`import` or `require`), the line its
-  plugin list starts on, and the line that first renders the app.
+- d. `web`: the line where the browser gets config at runtime, if any; the
+  build config's style (`import` or `require`) and the line its plugin list
+  starts on; and the line that first renders the app.
 
 After you edit, re-read each changed file and check every line you added:
 
 - A relative import points at a file that exists.
 - A package import is the SDK from (a), on a subpath this skill names for the
-  kind. Any other: remove it.
+  kind, or the runtime config of 3. Any other: remove it.
 - There is still one of what you added to: one plugin list, one first render.
 
 **1. Find the entrypoint** when `entrypoint` is null: the module the app's
@@ -154,7 +155,11 @@ explore further than that. Record it in your notes.
   import sorter over a start call.
 
 `kind` decides the steps. `startPath` null means the start call goes in the
-entrypoint itself. Do not edit `<startPath>` or `<controlPointsPath>`.
+entrypoint itself. Do not edit `<controlPointsPath>`, nor `<startPath>` beyond
+the runtime `start()` options of 3 and their import.
+When pre.json gives `keyOption`, write its `option` where the key is read (the
+start call's options; web: the build helper's call) and its `import` unless the
+file has it. A web runtime key reads `credentialEnv` instead.
 
 **2. `ts-server`.** The entrypoint's FIRST import is the start module:
 
@@ -185,15 +190,23 @@ import { ready } from '<startImport>';
 ready.then(() => createRoot(el).render(<App />));
 ```
 
-- Build config (`buildConfig`). Vite, SvelteKit, React Router 7, Nuxt, Astro:
-  `fireweave()` from `@fireweaveai/web-sdk/vite` in its plugins (Nuxt and
-  Astro under `vite: { plugins: [...] }`). Next.js:
+- Runtime key. Only when (d) cites a line where the browser gets config at
+  runtime (read by the server at start or per request, or fetched by the
+  browser; never `import.meta.env`, `NEXT_PUBLIC_*` or another build inline)
+  and that config can carry the app's key variable (`credentialEnv`, else
+  `FIREWEAVE_BROWSER_KEY`): add no build
+  plugin. The `start()` call takes `key:` from that config, `url:` too when the
+  app sets `FIREWEAVE_URL`, and `environment: 'development'` only under the
+  app's dev flag, never unconditionally. An async config load: `ready` chains
+  on it. Angular, Parcel, Create React App have no build plugin: always the
+  same options from the app's own config.
+- Build config (`buildConfig`), every other app. Vite, SvelteKit, React Router
+  7, Nuxt, Astro: `fireweave()` from `@fireweaveai/web-sdk/vite` in its plugins
+  (Nuxt and Astro under `vite: { plugins: [...] }`). Next.js:
   `compiler: { define: fireweaveDefine() }` in `next.config`
   (`@fireweaveai/web-sdk/define`); never a `webpack()` DefinePlugin hook,
   which fails Next 16's default Turbopack build. webpack, esbuild, Rollup:
-  `fireweaveDefine()` through the bundler's define plugin. Angular, Parcel,
-  Create React App: no build plugin; pass `key` and `environment` to `start()`
-  at runtime, from the app's own config.
+  `fireweaveDefine()` through the bundler's define plugin.
 - Named entries. SvelteKit: `src/hooks.client.ts`. Next.js:
   `instrumentation-client.ts` (Next ≥ 15.3) or a `'use client'` provider in the
   fireweave directory, wrapping `{children}` in `app/layout.tsx`. React Router

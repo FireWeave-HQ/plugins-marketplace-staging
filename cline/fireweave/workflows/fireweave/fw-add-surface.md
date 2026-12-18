@@ -130,7 +130,8 @@ Run `fw tool setup-analyze` and take this app's row and its root's
 `signInCode`, `observability` and `packageManagers`. Ask initialise's Step 3
 questions for this app only: **c** (environments), **d** (metrics; hold
 `perEnvironmentRegistration` and `automation.autoRampEnabled`), **e** (sign-in
-code) and **f** (package manager). Do not ask **a** (Step 1 picked the app) or
+code), **f** (package manager) and, on a shared repository, **g** (key
+variable). Do not ask **a** (Step 1 picked the app) or
 **b**: `teamAgents` is Step 0.2's; ask **b** only when it is absent.
 
 Then initialise's Step 4 with **one** entry in `surfaces`: this app, with

@@ -631,7 +631,7 @@ file, `.env.example`, a developer `.env`, Info.plist, an xcconfig that is
 tracked, a commit, a log line or the session summary. Sources move variable
 NAMES; values move in the user's secret stores (§4g). The one key this skill
 ever holds is a new browser key from `issue-browser-key`, and it goes only to the
-build destination the user picked.
+build or deployment destination the user picked.
 
 #### The shared steps, in order, per surface
 
@@ -711,19 +711,19 @@ setting `FIREWEAVE_INSTANCE_ID` to the old id in that environment avoids it.
 
 #### Source E — web scaffold → package
 
-| Scaffold                                                                      | Package                                                                                                                                               |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `makeDevProvider()` → `local: { controlPoints: { 'k': true } }`               | `src/fireweave/control-points.ts`: `defineControlPoints({ 'k': { local: true } })` from `@fireweaveai/web-sdk/start`                                  |
-| `await initFwHarness()` before render                                         | `import { ready } from './fireweave/start';` **first** in the entry module, and the first render gated on `ready` (`ready.then(render)`)              |
-| (no build step)                                                               | `fireweave()` from `@fireweaveai/web-sdk/vite` in the Vite-family build config; other bundlers `fireweaveDefine()` from `@fireweaveai/web-sdk/define` |
-| `getFwClient().controlPoints.getBooleanValue(k, false)` / `fw.flag(k, false)` | `fw.controlPoints.getBooleanValue(k, false)` from `@fireweaveai/web-sdk/start` — still synchronous                                                    |
-| a per-call `{ targetingKey }` argument                                        | removed: decisions follow `fw.identify`                                                                                                               |
-| `syncFireweaveUser(id, props)`                                                | `await fw.identify(id, props)` at sign-in **and** at session restore                                                                                  |
-| `reloadFireweaveFlags(anonId)`, or an app-minted anonymous id passed back in  | `await fw.reset()` at sign-out                                                                                                                        |
-| `FW_STAMPS` in `fireweave/fw-tracker.ts`                                      | `.fireweave/stamps.ts` (one file shared with a ts-server surface, entries tagged per surface)                                                         |
-| `PUBLIC_FW_PROJECT_API_KEY` / `VITE_FW_PROJECT_API_KEY` in build destinations | a NEW browser key as `FIREWEAVE_BROWSER_KEY`, a build variable only (§4g)                                                                             |
-| `PUBLIC_FW_API_URL` / `VITE_FW_API_URL` / `*_FW_ATTEST_URL`                   | `FIREWEAVE_URL` only for a custom fw-server or a same-origin proxy (`/fw`); otherwise deleted                                                         |
-| an `envPrefix` that exposes `FIREWEAVE_KEY` or `FW_PROJECT_API_KEY`           | removed — the build fails on it                                                                                                                       |
+| Scaffold                                                                      | Package                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `makeDevProvider()` → `local: { controlPoints: { 'k': true } }`               | `src/fireweave/control-points.ts`: `defineControlPoints({ 'k': { local: true } })` from `@fireweaveai/web-sdk/start`                                                                                                                                                                                                                                                                          |
+| `await initFwHarness()` before render                                         | `import { ready } from './fireweave/start';` **first** in the entry module, and the first render gated on `ready` (`ready.then(render)`)                                                                                                                                                                                                                                                      |
+| (no build step)                                                               | `fireweave()` from `@fireweaveai/web-sdk/vite` in the Vite-family build config; other bundlers `fireweaveDefine()` from `@fireweaveai/web-sdk/define`; none when a cited line gives the browser config at runtime that can carry `FIREWEAVE_BROWSER_KEY`: then `start()` takes `key:` from it (`url:` when `FIREWEAVE_URL` stays, `environment: 'development'` only under the app's dev flag) |
+| `getFwClient().controlPoints.getBooleanValue(k, false)` / `fw.flag(k, false)` | `fw.controlPoints.getBooleanValue(k, false)` from `@fireweaveai/web-sdk/start` — still synchronous                                                                                                                                                                                                                                                                                            |
+| a per-call `{ targetingKey }` argument                                        | removed: decisions follow `fw.identify`                                                                                                                                                                                                                                                                                                                                                       |
+| `syncFireweaveUser(id, props)`                                                | `await fw.identify(id, props)` at sign-in **and** at session restore                                                                                                                                                                                                                                                                                                                          |
+| `reloadFireweaveFlags(anonId)`, or an app-minted anonymous id passed back in  | `await fw.reset()` at sign-out                                                                                                                                                                                                                                                                                                                                                                |
+| `FW_STAMPS` in `fireweave/fw-tracker.ts`                                      | `.fireweave/stamps.ts` (one file shared with a ts-server surface, entries tagged per surface)                                                                                                                                                                                                                                                                                                 |
+| `PUBLIC_FW_PROJECT_API_KEY` / `VITE_FW_PROJECT_API_KEY` in build destinations | a NEW browser key as `FIREWEAVE_BROWSER_KEY`, a build variable (§4g), or a deployment variable when `start()` reads it at runtime                                                                                                                                                                                                                                                             |
+| `PUBLIC_FW_API_URL` / `VITE_FW_API_URL` / `*_FW_ATTEST_URL`                   | `FIREWEAVE_URL` only for a custom fw-server or a same-origin proxy (`/fw`); otherwise deleted                                                                                                                                                                                                                                                                                                 |
+| an `envPrefix` that exposes `FIREWEAVE_KEY` or `FW_PROJECT_API_KEY`           | removed — the build fails on it                                                                                                                                                                                                                                                                                                                                                               |
 
 The device id is unchanged — `localStorage` key `fireweave.device-id`, `dev_`
 prefix — so returning visitors keep their buckets. Pass `deviceId` only when the
@@ -902,8 +902,8 @@ credential is returned. Pass `apiSurface: true` when a `ts-server`, `python` or
 instead of through `apiSurface` / `webSurface`. A server surface then gets
 `FIREWEAVE_KEY=` in `.env.example` (plus `FIREWEAVE_URL=` only for a custom
 fw-server); a client surface (web, a Swift app) gets `FIREWEAVE_BROWSER_KEY` as
-a BUILD variable with no `.env` entry, and the tool echoes its build destinations
-back for §4g. Pass `apiSurface` / `webSurface` only for scaffold surfaces that
+a BUILD variable with no `.env` entry (a web `start()` that reads it at runtime:
+its deployment environment), and the tool echoes its destinations back for §4g. Pass `apiSurface` / `webSurface` only for scaffold surfaces that
 remain.
 
 **When the tool refuses → soft-continue**, naming the gap. A run without the env
@@ -1111,7 +1111,8 @@ key was server-family (`project-api-key_…`), which the start profile refuses, 
 this is a new key, not a rename. Run
 `fw tool issue-browser-key --input-file .fireweave/tmp/issue-browser-key.json --write-to .fireweave/tmp/browser-key-<slug>`
 once per environment whose build destination takes the key (first record one
-build destination per environment, slug → destination), with the input
+build destination per environment, slug → destination; a web app whose `start()`
+reads the key at runtime: its deployment environment instead), with the input
 `{ projectId, surfaceId, environment: "<slug>" }` (slugs from
 `fw tool list-project-environments`). The key is scoped to that environment and
 labelled `fireweave-init:<surfaceId>@<slug>`; a staging build never gets a key
@@ -1119,9 +1120,9 @@ that serves production. Omit `environment` only when that list answers its
 `synthesised` placeholder (the project has no environments yet).
 
 - `issued` — the key is written to `.fireweave/tmp/browser-key-<slug>` (git-ignored)
-  and never printed. It goes to exactly one place: the build destination the
-  user picked for THAT environment (CI, the hosting build environment, an
-  untracked xcconfig), through that destination's own secret command or pasted
+  and never printed. It goes to exactly one place: the build or deployment destination
+  the user picked for THAT environment (CI, the hosting build or runtime
+  environment, an untracked xcconfig), through that destination's own secret command or pasted
   by the user. Then delete the file before the next environment's key is issued. Never into a developer `.env` (it would make `vite dev`
   remote), a tracked file, a log line or the summary.
 - `exists` — an active browser key for this surface and environment already exists and its

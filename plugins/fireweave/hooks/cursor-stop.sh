@@ -64,5 +64,5 @@ case ",$rules," in
     exit 0
     ;;
 esac
-msg="FireWeave rollout-ready drift: ${findings}. Follow FireWeave's contract in .fireweave/instructions/contract.md (the manifest on this branch, one anchor, where the key is read), then run fw tool reconcile with phase build."
+msg="FireWeave rollout-ready drift: ${findings}. Follow FireWeave's contract, given at the start of this conversation (the manifest on this branch, one anchor, where the key is read), then run fw tool reconcile with phase build."
 printf '%s\n' "{\"followup_message\":$(node -e "console.log(JSON.stringify(process.argv[1]))" "$msg")}"

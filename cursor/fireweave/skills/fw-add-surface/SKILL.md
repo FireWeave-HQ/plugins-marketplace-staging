@@ -127,7 +127,7 @@ runs Steps 3–7 here, on a single project's repository and on a shared one.
 Run `fw tool setup-analyze` and take this app's row and its root's
 `signInCode`, `observability` and `packageManagers`. Ask initialise's Step 3
 questions for this app only: **c** (environments), **d** (metrics; hold
-`perEnvironmentRegistration` and `automation.autoRampEnabled`), **e** (sign-in
+`automation.autoRampEnabled`), **e** (sign-in
 code), **f** (package manager) and, on a shared repository, **g** (key
 variable). Do not ask **a** (Step 1 picked the app) or
 **b**: `teamAgents` is Step 0.2's; ask **b** only when it is absent.
@@ -194,6 +194,7 @@ Every `fw tool` this skill runs; Step 0 checks each one is in `fw tool list --js
   "SKILL_EXPECTED_TOOL_MANIFEST": [
     { "name": "ensure-auth", "via": "fw tool" },
     { "name": "agent-context", "via": "fw tool" },
+    { "name": "instructions", "via": "fw tool" },
     { "name": "resolve-sdk-channel", "via": "fw tool" },
     { "name": "detect-surfaces", "via": "fw tool" },
     { "name": "setup-analyze", "via": "fw tool" },

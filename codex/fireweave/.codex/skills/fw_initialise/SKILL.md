@@ -59,9 +59,9 @@ surface and pushes everything else to fw-server:
 | Committed to git (written once, never by feature work)                                                  | Owned by fw-server (never scaffolded as a directory)                                                                                                           |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.fireweave/project.json` — the **pointer**: `orgId`, `projectId` (or a `projects{}` map), `server.url` | Rollout-ready manifests → `repo_manifests`, authored via `fw tool upsert-rollout-manifest`                                                                     |
-| `.fireweave/agent-instructions.md`                                                                      | Change stamps → `change_stamps` (D-D). `FW_STAMPS` in `fw-tracker` (`.fireweave/stamps.<ext>` on a package surface) stays the one git-visible per-feature line |
+| `.fireweave/instructions/metrics-<app>.md` (each app's metrics notes)                                   | Change stamps → `change_stamps` (D-D). `FW_STAMPS` in `fw-tracker` (`.fireweave/stamps.<ext>` on a package surface) stays the one git-visible per-feature line |
 | `.fireweave/PROVIDERS.md` (scaffold surfaces only)                                                      | Repo-scoped config → `repo_state`, written via `fw tool update-repo-state`                                                                                     |
-| `.fireweave/hooks/` (build gate + wrapper)                                                              | Project×env + surface config → already server-side                                                                                                             |
+| `.fireweave/hooks/` (build gate wrapper)                                                                | Project×env + surface config → already server-side                                                                                                             |
 | `.fireweave/.gitignore`                                                                                 |                                                                                                                                                                |
 
 **Do not create `.fireweave/rollout-ready/`, `.fireweave/changelog/`, or an
@@ -438,7 +438,7 @@ A setup plan from Step 0d answers each question it covers (name it
   does not say.
 - **d. Metrics.** `fw tool get-project-capabilities` with
   `{ "projectId": "<projectId>", "environment": "<a production-tier slug>" }`.
-  Hold its `perEnvironmentRegistration` for Step 7. Read `automation` first: an
+  Read `automation` first: an
   unreadable `automation` block (absent, a failed read, malformed) is a hard
   PARK, never `{ autoRampEnabled: false }`; hold `automation.autoRampEnabled`
   for Step 4. `bindings.observability.state`
@@ -544,7 +544,7 @@ Your notes go in `.fireweave/tmp/setup/notes.json`, in the shape
 when there is nothing (`[]` for `filesEdited`); a `validation` you record is
 the whole object `fw setup validate` printed. The person is here: when an app cannot be wired
 safely, ask before you mark it `not-set-up`. Never write `.fireweave/project.json`,
-`.fireweave/agent-instructions.md`, `.fireweave/instructions/`, the agent entry
+the metrics notes (`.fireweave/instructions/metrics-<app>.md`), the agent entry
 files or any hooks file: setup post writes them.
 
 <!-- fw-per-app -->
@@ -731,7 +731,7 @@ analysis did not record, all from code you can cite: the import line as it
 appears, the counter and histogram call shapes, where the instrument comes from,
 a wrapper the repo prefers, the tag convention. Never invent a convention: when
 the app emits no metrics, keep `client: "none"`. Post writes all of it into
-the app's metrics file under `.fireweave/instructions/`, beside the per-change metrics check:
+the app's metrics file, `.fireweave/instructions/metrics-<app>.md`, beside the per-change metrics check:
 **Before you add a metric.** Write that section whatever the plan's
 observability says about Metrics, because metrics can be connected
 after this PR merges; post
@@ -763,11 +763,11 @@ so far, so a retry resumes after it.
 
 ### 7 — Setup post
 
-Write `{ "perEnvironmentRegistration": <3d's value, false when absent> }` to
-`.fireweave/tmp/setup-post.json` and run
+Write `{}` to `.fireweave/tmp/setup-post.json` and run
 `fw tool setup-post --input-file .fireweave/tmp/setup-post.json`. It checks
-each app, writes `.fireweave/agent-instructions.md` and
-`.fireweave/instructions/`, the agent entry files (as `fw tool render-entries`
+each app, writes each app's metrics notes
+(`.fireweave/instructions/metrics-<app>.md`; FireWeave's own instructions come
+from `fw tool instructions <topic>`), the agent entry files (as `fw tool render-entries`
 does), the allow rules, FireWeave's coding-agent hooks for `claude` and
 `cursor` (as `fw tool install-agent-hooks` does) and the git pre-push hook (a
 shared run writes no allow rule and no hook, and undoes any write outside the
@@ -870,7 +870,7 @@ the start profile; that is `/fireweave:migrate-harness`.
 
 **`--reinit` is idempotent, and there is only one path.** It used to branch on whether the pointer carried a `rolloutReady` block — writing the repo-scoped config back into the file in one case and not the other. `update-repo-state` writes **no file at all** now, in any repo, so there is nothing to discriminate: it sends the delta, fw-server merges it, and `fw sync` is how this worktree sees the result. **Never write `version: 3`** — `ProjectBindingSchema` accepts only `1 | 2`, so a `3` makes the pointer unparseable and every reader treats the repo as unbound. A second `--reinit` changes nothing but re-minted-nothing surface ids and refreshed loop artifacts.
 
-**`--remove`** reads `installedInto[]` and reverses precisely (rule, hooks, hook scripts, agent links, harness wiring recorded in `installedInto`) in one command. **The hooks are reversed by FireWeave's installer, never by hand:** `fw tool install-agent-hooks` with `{ "mode": "remove" }` takes FireWeave's entries out of every hooks file it wired (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Kiro, Cline) and leaves the team's own entries byte for byte. **The agent entry files are reversed by FireWeave's renderer, never by hand:** write `{ "remove": true }` to `.fireweave/tmp/render-entries.json` and run `fw tool render-entries --input-file .fireweave/tmp/render-entries.json`. It cuts FireWeave's blocks and the older HARD ORDER blocks out of `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, the Cursor rule, the per-app rules and the other coding agents' files (`.github/copilot-instructions.md`, `.junie/`, `AGENTS.override.md`, `GEMINI.md`), deletes `.fireweave/agents-gate.md`, an older `.fireweave/agents-core.md`, `.fireweave/instructions/contract.md` and any file left holding nothing but whitespace, keeps every byte of the team's own text, and needs no network. Tell the user each line of `result.todos`.
+**`--remove`** reads `installedInto[]` and reverses precisely (rule, hooks, hook scripts, agent links, harness wiring recorded in `installedInto`) in one command. **The hooks are reversed by FireWeave's installer, never by hand:** `fw tool install-agent-hooks` with `{ "mode": "remove" }` takes FireWeave's entries out of every hooks file it wired (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Kiro, Cline) and leaves the team's own entries byte for byte. **The agent entry files are reversed by FireWeave's renderer, never by hand:** write `{ "remove": true }` to `.fireweave/tmp/render-entries.json` and run `fw tool render-entries --input-file .fireweave/tmp/render-entries.json`. It cuts FireWeave's blocks and the older HARD ORDER blocks out of `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, the Cursor rule, the per-app rules and the other coding agents' files (`.github/copilot-instructions.md`, `.junie/`, `AGENTS.override.md`, `GEMINI.md`), deletes `.fireweave/agents-gate.md`, an older `.fireweave/agents-core.md`, a leftover `.fireweave/instructions/contract.md` and any file left holding nothing but whitespace, keeps every byte of the team's own text, and needs no network. Tell the user each line of `result.todos`.
 
 **C28 — `--remove` must have an OFFLINE answer.** `installedInto[]` is repo-scoped
 server state now, and reversing an install is _exactly_ the moment you may be
@@ -968,6 +968,7 @@ Every `fw tool` this skill runs; Step 0.00 checks each one is in `fw tool list -
   "SKILL_EXPECTED_TOOL_MANIFEST": [
     { "name": "ensure-auth", "via": "fw tool" },
     { "name": "agent-context", "via": "fw tool" },
+    { "name": "instructions", "via": "fw tool" },
     { "name": "get-setup-plan", "via": "fw tool" },
     { "name": "list-project-environments", "via": "fw tool" },
     { "name": "get-project-capabilities", "via": "fw tool" },

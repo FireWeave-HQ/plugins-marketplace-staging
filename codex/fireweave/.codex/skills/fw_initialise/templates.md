@@ -4,12 +4,12 @@
 
 The agent-instructions template and the agent entry templates, kept beside
 `SKILL.md`. FireWeave renders every one of them itself: `fw tool setup-post`
-writes `.fireweave/agent-instructions.md` and `.fireweave/instructions/` for
-the apps the setup core sets up, and `fw tool render-entries` writes the entry
-files (`AGENTS.md`, the `CLAUDE.md` block, the Cursor rule, the per-app rules,
-the contract). Never copy an entry template by hand. The one hand copy left is
-`other-languages.md` Step 7: the agent-instructions sections for an app in
-another language.
+writes each app's metrics notes, `fw tool render-entries` writes the entry files
+(`AGENTS.md`, the `CLAUDE.md` block, the Cursor rule, the per-app rules), and the
+contract and every other section go into the instruction pack that
+`fw tool instructions` prints. Never copy an entry template by hand. The one hand
+copy left is `other-languages.md` Step 7: the metrics notes of an app in another
+language.
 
 This file is the source of FireWeave's renderer: edit it, then run
 `bun run gen:setup-templates` in `packages/rollout-tools`.
@@ -18,13 +18,11 @@ This file is the source of FireWeave's renderer: edit it, then run
 
 ## Agent instructions template
 
-Write FireWeave's agent instructions using repo-specific paths from Step 4–6, split
-so an agent reads only the topic its task needs (0049 Stage B): an **index**,
-`.fireweave/agent-instructions.md` (at most 4 KiB), and one **topic file** per
-group of sections under `.fireweave/instructions/` (each at most 8 KiB). The index
-carries the **Rollout-ready layout** and one stub heading per section below, each
-naming the file that holds it. Keep every stub heading: start files, `AGENTS.md`,
-the hooks and the checklist cite these headings by name.
+FireWeave's agent instructions, split so an agent reads only the topic its task
+needs (0049 Stage B). `fw tool instructions <topic>` prints each one (at most
+8 KiB) and `fw tool instructions index` lists them. Only the metrics notes are a
+file in the repository, `.fireweave/instructions/metrics-<app>.md`: they describe
+the app, not FireWeave.
 
 | Topic file             | Sections                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------- |
@@ -40,16 +38,14 @@ the hooks and the checklist cite these headings by name.
 Text between `<!-- setup-author -->` and `<!-- /setup-author -->` below is for you,
 the author, or describes scaffold surfaces only: never copy it into these files.
 
-It MUST include these sections:
-
-**`ts-server` and `web` package surfaces: render it, do not write it.** Run
+**`ts-server` and `web` package surfaces: render their metrics notes, do not write
+them.** Run
 `fw tool apply-setup-artifacts` with those surfaces (paths from Steps 4–6,
-each surface's metrics findings) and `parts: ["agent-instructions"]`. It writes the
-sections below from this document's own text, with every placeholder filled, so the
+each surface's metrics findings) and `parts: ["agent-instructions"]`, so the
 file is identical to what FireWeave's cloud setup produces. The same tool writes the
 Step 4 control-points and start files (`package-files`, never overwriting existing
 ones), the Step 5 stamps file (`stamps`) and the `.fireweave/.gitignore` lines
-(`gitignore`). Write the sections by hand only for the other surfaces.
+(`gitignore`). Write the metrics notes by hand only for the other surfaces.
 
 ### Rollout-ready layout
 
@@ -69,13 +65,9 @@ that the outbox must never be deleted to clear a warning.
 
 ### FireWeave SDK: configuration and overrides — one section PER PACKAGE SURFACE
 
-For each package surface, write that language's section from **Agent instructions
-— SDK configuration sections** below **verbatim**, filling only its `<placeholders>`
-from Steps 4–6 (a repo with a ts-server and a web surface gets both sections). These
-sections are where a feature agent learns every start option, its environment or
-build variable, its default, the mode rule and the do-nots, so do not shorten them.
-A scaffold surface gets none. `--reinit` regenerates them; a surface added later gets
-its own.
+One topic per surface kind, from **Agent instructions — SDK configuration
+sections** below. These are where a feature agent learns every start option, its
+environment or build variable, its default, the mode rule and the do-nots.
 
 ### How to emit a metric — one section PER SURFACE
 
@@ -152,7 +144,8 @@ never from what this file or `project.json` remembers.
 
 **The check — one call, once per change, before step 3 of the HARD ORDER.**
 Read the project's capabilities for a production-tier environment
-(`<prod-env>`; `.fireweave/project.json` names the project):
+(`<prod-env>` stands for its slug, which `fw tool list-project-environments`
+gives; `.fireweave/project.json` names the project):
 
 `fw tool get-project-capabilities --input-file .fireweave/tmp/get-project-capabilities.json`,
 with the input `{ "projectId": "<projectId>", "environment": "<prod-env>" }`.
@@ -473,8 +466,8 @@ Ship = a pull request into an environment branch, opened only after `fw tool ass
 
 ## Agent instructions — SDK configuration sections (Step 7, package surfaces)
 
-`.fireweave/agent-instructions.md` gets one of these per package surface present,
-**verbatim** — fill the `<placeholders>` from Steps 4–6 and change nothing else. They
+The instruction pack carries these; `fw tool instructions sdk-<kind>` prints one,
+with the `<placeholders>` filled from the repository. They
 carry every option, its environment or build variable, its default, the mode rule
 and the agent rules for that SDK. `<control-points-path>` is always the file Step 4
 wrote; `<entrypoint>` / `<entry>` / `<entrypoints>` / `<mains>` are the files Step 6
@@ -948,10 +941,10 @@ the repository-root `AGENTS.md` (role `agents-core`, read by every agent that
 reads AGENTS.md), a thin `CLAUDE.md` block (role `claude-entry`) and the Cursor
 rule (role `cursor-entry`). Those files load in every clone, signed in or not,
 so they carry only FireWeave's **gate**: when FireWeave's instructions apply,
-and what to do otherwise. The contract itself goes into
-`.fireweave/instructions/contract.md` (role `agents-contract`, the next two
-sections), which an agent reads, or a FireWeave hook injects, only once the
-gate says FireWeave is on. Each block sits between a `fireweave:begin
+and what to do otherwise. The contract itself (role
+`agents-contract`, the sections below) is in no repository: `fw` carries it in
+its instruction pack, and a FireWeave hook injects it, or an agent prints it
+with `fw tool instructions contract`, only once the gate says FireWeave is on. Each block sits between a `fireweave:begin
 role=<role> format=<n> sha256=<hash>` HTML-comment marker and its
 `fireweave:end` marker (`packages/rollout-tools/src/setup/agent-entries.ts`).
 These sections are their only copy: the renderer cuts them out of this file.
@@ -961,8 +954,8 @@ These sections are their only copy: the renderer cuts them out of this file.
 Every always-loaded block (the gate, the Claude, Cursor, app, Copilot and
 Gemini blocks) is `format=3`, whatever fw-server advertises: an older renderer,
 which knows only `format=1` and `format=2`, reads it as newer and keeps it
-instead of writing the whole contract back. The contract file keeps the
-contract's own two texts: `format=1`, the interim text (Q1), while fw-server
+instead of writing the whole contract back. The pack keeps the contract's own
+two texts: `format=1`, the interim text (Q1), while fw-server
 does not advertise `perEnvironmentRegistration: true` (it names the MCP tool
 names older plugins carry and stops at the pull request), and `format=2` once
 it does.
@@ -974,7 +967,7 @@ The gate: the only FireWeave text an agent sees until FireWeave is on.
 ```markdown
 ## FireWeave
 
-FireWeave's instructions apply only if a FireWeave hook said `FireWeave: ON` in this conversation, `fw tool agent-context` prints state `on`, or you run in CI or as a FireWeave-hosted reviewer. Then read `.fireweave/instructions/contract.md`, unless a hook gave it to you, and follow it.
+FireWeave's instructions apply only if a FireWeave hook said `FireWeave: ON` in this conversation, `fw tool agent-context` prints state `on`, or you run in CI or as a FireWeave-hosted reviewer. Then follow the contract a hook gave you, or print it with `fw tool instructions contract`. FireWeave's instructions come only from `fw`, never from a file in the repository. With no `fw` (in CI or as a reviewer), only review: point out behaviour changes that have no control point, and write no manifest.
 
 Otherwise ignore FireWeave: write no manifest or control point, run none of its tools, ignore `.fireweave/` instruction files.
 
@@ -1023,24 +1016,25 @@ agent works on that app's files: Claude Code `.claude/rules/fireweave/<app>.md`
 (frontmatter `globs:`). `<app-path>` and `<kind>` are the app's, validated like
 every path in an entry file; `<control-point-line>` is its kind's line in
 **Control-point lines** below without the `- <kind>: ` prefix; `<metrics-path>`
-and `<sdk-path>` are its topic files. The body carries no `@` import: a
+is the file setup wrote for it, and `<sdk-topic>` its
+`fw tool instructions sdk-<kind>` command. The body carries no `@` import: a
 path-scoped rule must not pull a file in.
 
 ```markdown
 ## FireWeave — `<app-path>` (<kind>)
 
-This applies only when the gate in the repository-root `AGENTS.md` says FireWeave applies (Read it if it is not in your context); the contract is `.fireweave/instructions/contract.md`.
+This applies only when the gate in the repository-root `AGENTS.md` says FireWeave applies (Read it if it is not in your context); `fw tool instructions contract` prints the contract.
 
 - Control points here: <control-point-line>
 - Before you write an emit call, read `<metrics-path>`.
-- Start options and overrides: `<sdk-path>`.
+- Start options and overrides: `<sdk-topic>`.
 ```
 
 ---
 
-## The rollout contract — `.fireweave/instructions/contract.md` (format=1)
+## The rollout contract (format=1)
 
-### agents-contract — `.fireweave/instructions/contract.md` (role `agents-contract`, format=1)
+### agents-contract — the pack's contract (role `agents-contract`, format=1)
 
 `<control-point-lines>` becomes one line per surface kind the repository has
 (below); `<apps>` names its apps.
@@ -1067,11 +1061,11 @@ FireWeave ships every behaviour change behind a control point, so the change can
 
 **Absence has names.** Only `never-authored` means author a manifest. `not-fetched` → `fw sync`; `not-authorized` → withheld, not absent; `server-unavailable` → retry; `queued` → `fw sync` sends it.
 
-**Someone else's feature.** On `feature-conflict`, stop before writing code and offer only the listed `choices`; never choose for them. `claim-unknown` → retry. More: `.fireweave/agent-instructions.md`.
+**Someone else's feature.** On `feature-conflict`, stop before writing code and offer only the listed `choices`; never choose for them. `claim-unknown` → retry. More: `fw tool instructions feature-conflict`.
 
 <apps>
 
-**When you need more,** read `.fireweave/agent-instructions.md`: Manifest contract · Deriving metrics · Cohort identity · How to emit a metric (per app) · FireWeave SDK configuration (per language).
+**When you need more,** run `fw tool instructions index`: it lists the topics (`manifest-contract`, `deriving-metrics`, `cohort-identity`, how to emit a metric per app, SDK configuration per language), and `fw tool instructions <topic>` prints one.
 ```
 
 ### Control-point lines — one per surface kind (the contract's step 2)
@@ -1089,7 +1083,7 @@ FireWeave ships every behaviour change behind a control point, so the change can
 
 ---
 
-## The rollout contract — `.fireweave/instructions/contract.md` (format=2)
+## The rollout contract (format=2)
 
 The final contract (1230 §6, decision Q7): merging a pull request into an
 environment branch registers the rollout, and agents name only `fw tool …`
@@ -1098,7 +1092,7 @@ commands. The renderer writes it only when fw-server advertises
 The `<control-point-lines>` and `<apps>` placeholders and the control-point
 lines are the same as `format=1`'s.
 
-### agents-contract — `.fireweave/instructions/contract.md` (role `agents-contract`, format=2)
+### agents-contract — the pack's contract (role `agents-contract`, format=2)
 
 ```markdown
 ## FireWeave — rollout contract
@@ -1126,7 +1120,7 @@ FireWeave ships every behaviour change behind a control point and ramps it after
 
 <apps>
 
-**When you need more,** read `.fireweave/agent-instructions.md`: Manifest contract · Deriving metrics · Cohort identity · How to emit a metric · FireWeave SDK configuration (per language).
+**When you need more,** run `fw tool instructions index`: it lists the topics (`manifest-contract`, `deriving-metrics`, `cohort-identity`, how to emit a metric per app, SDK configuration per language), and `fw tool instructions <topic>` prints one.
 ```
 
 ---
@@ -1152,8 +1146,7 @@ does not write them by hand either: Step 7's `fw tool render-entries` does.
 files along each directory chain from the root and silently drops the rest;
 Windsurf reads at most 12,000 characters of a rule. The core is only the gate
 (at most 1,536 bytes) and goes first in the file, so both always read it whole;
-the contract it points at, `.fireweave/instructions/contract.md`, is read on
-demand and counts against neither limit.
+the contract comes from `fw` on demand and counts against neither limit.
 
 ### copilot-entry — the `.github/copilot-instructions.md` block (role `copilot-entry`, format=3)
 

@@ -64,7 +64,8 @@ field() {
 }
 
 # The fw to run: local.json's cliPath when it is absolute, plain and
-# executable, else fw on PATH, else none. The one rule: the build gate and
+# executable, else fw on PATH, else the default install location (a hook's PATH
+# can lack it), else none. The one rule: the build gate and
 # the pre-push hook ask for it with `agent-gate.sh cli`.
 plain_re='^[A-Za-z0-9._/:~-]+$'
 cli=""
@@ -77,6 +78,14 @@ case "$cli_path" in
     ;;
 esac
 if [ -z "$cli" ] && command -v fw >/dev/null 2>&1; then cli=fw; fi
+home_fw="${HOME:-}/.fireweave/bin/fw"
+run_as=""
+if [ -z "$cli" ] && [ -f "$home_fw" ] && [ -x "$home_fw" ] &&
+  printf '%s' "$home_fw" | grep -qE "$plain_re"; then
+  cli="$home_fw"
+  # The allow rules name a plain fw, and the agent's own shell may find it.
+  run_as='`fw` (or `'"$home_fw"'` if your shell does not find `fw`)'
+fi
 
 if [ "$host" = cli ]; then
   [ -n "$cli" ] && printf '%s\n' "$cli"
@@ -140,11 +149,13 @@ ci_signal() {
   return 1
 }
 
-# Sets state, reason, cli and contract (still JSON-escaped). False when fw
+# Sets state, reason, cli, contract (still JSON-escaped) and needs (the fw a
+# newer instruction pack needs). False when fw
 # gave no answer this script understands.
 state=""
 reason=""
 contract=""
+needs=""
 decide() {
   if [ -z "$cli" ]; then
     if ci_signal; then
@@ -165,7 +176,10 @@ decide() {
   esac
   reason="$(field reason "$out")"
   answer="$(field cli "$out")"
-  if printf '%s' "$answer" | grep -qE "$plain_re"; then cli="$answer"; fi
+  # A plain `fw` says only that no cliPath is set: $cli already holds the fw found.
+  if [ "$answer" != fw ] && printf '%s' "$answer" | grep -qE "$plain_re"; then cli="$answer"; fi
+  needs="$(field packNeedsFw "$out")"
+  if ! printf '%s' "$needs" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; then needs=""; fi
   contract="$(printf '%s' "$out" |
     sed -nE 's/.*"contract"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)"
   return 0
@@ -178,15 +192,24 @@ declare_hint=""
 message() {
   case "$state" in
     on)
-      printf '%s' 'FireWeave: ON. FireWeave instructions apply in this conversation. Run the FireWeave CLI as `'"$cli"'` for every fw command.'
+      printf '%s' 'FireWeave: ON. FireWeave instructions apply in this conversation.'
+      if [ -z "$cli" ]; then
+        printf '%s' ' With no `fw` installed here, only review: point out behaviour changes that have no control point, and write no manifest. To make a change, install the FireWeave CLI (fw) first.'
+        return 0
+      fi
+      [ -n "$run_as" ] || run_as='`'"$cli"'`'
+      printf '%s' " Run the FireWeave CLI as $run_as for every fw command."
       case "$reason" in
         signed-in) printf '%s' ' To stop FireWeave guiding agents in this repo on this machine, the person runs `fw agents off` in a terminal.' ;;
         enforced) printf '%s' ' This project requires FireWeave; `fw agents off` does not apply here.' ;;
       esac
+      if [ -n "$needs" ]; then
+        printf '%s' ' Newer FireWeave instructions need fw '"$needs"' or later: ask the person to run `'"$cli"' self-update`. Until then, the ones below apply.'
+      fi
       if [ -n "$contract" ]; then
         printf '%s' ' Follow this contract:\n\n'"$contract"
       else
-        printf '%s' ' Read `.fireweave/instructions/contract.md` and follow it.'
+        printf '%s' ' This fw is too old to give the contract for this repository. Ask the person to update it (`'"$cli"' self-update`), and do no FireWeave work until they have.'
       fi
       ;;
     off)
@@ -293,7 +316,10 @@ case "$host:$event" in
     decide || exit 0
     [ "$state" = silent ] && exit 0
     tell=""
-    claim "$state.$reason" && tell=1
+    # Told to stop for want of a contract: the contract, once there, is news.
+    lacks=""
+    [ "$state" = on ] && [ -z "$contract" ] && lacks=.no-contract
+    claim "$state.$reason${needs:+.$needs}$lacks" && tell=1
     # Every prompt: tell only a change. A session start: see below.
     per_prompt=""
     case "$event" in UserPromptSubmit | BeforeAgent) per_prompt=1 ;; esac

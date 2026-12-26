@@ -23,8 +23,8 @@
 #        bare name inside a current FireWeave block or a FireWeave skill copy;
 #      - an instruction to run the removed safe-rollout.
 #    Fix: `fw tool render-entries`, or `/fireweave:adopt`.
-# 2. Older FireWeave hooks: the repository's `.fireweave/hooks/rollout-build-gate.
-#    {mjs,sh}` or `agent-gate.sh` differ from the copies beside this script, a
+# 2. Older FireWeave hooks: the repository's `.fireweave/hooks/rollout-build-gate.sh`
+#    or `agent-gate.sh` differ from the copies beside this script, a
 #    FireWeave stop hook lacks the `# fireweave-stop-hook: 3` line (it honours
 #    the agent gate), or the retired intent gate / Cursor session hook is still
 #    there. Fix: `/fireweave:adopt`, which refreshes them.
@@ -233,7 +233,7 @@ add_hook() {
   if [ -z "$hooks" ]; then hooks="$1"; else hooks="$hooks, $1"; fi
 }
 gate_old=""
-for g in rollout-build-gate.mjs rollout-build-gate.sh agent-gate.sh; do
+for g in rollout-build-gate.sh agent-gate.sh; do
   if [ -f "$root/.fireweave/hooks/$g" ] && [ -f "$HERE/$g" ] &&
     ! cmp -s "$root/.fireweave/hooks/$g" "$HERE/$g"; then
     gate_old=1

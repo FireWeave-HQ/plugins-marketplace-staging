@@ -69,7 +69,7 @@ answer (a plan, `SETUP_PLAN_NOT_FOUND`, `REPO_CONTEXT_ONLY`): continue.
 1. **Detect** — find every direct provider read, and every deploy-sdk residue.
 2. **Confirm** — show the plan; never rewrite without the user seeing it.
 3. **Rewrite** — provider wiring, then identity, then call sites, then anchors, then the tracker unification, then the deploy-sdk strip, then the upgrade notice. A scaffold moving to the start profile (Sources D–J) takes §3h in place of 3a–3c and 3e.
-4. **Re-align the repo contract** — the artifacts `initialise` owns and this skill has never touched: the telemetry inventory, the env contract, `PROVIDERS.md`, and `agent-instructions.md`. For a surface that moved to the start profile, also re-key it and re-author its manifests (§4f) and move its credentials (§4g).
+4. **Re-align the repo contract** — the artifacts `initialise` owns and this skill has never touched: the telemetry inventory, the env contract, `PROVIDERS.md`, and the app's metrics notes. For a surface that moved to the start profile, also re-key it and re-author its manifests (§4f) and move its credentials (§4g).
 5. **Verify** — typecheck/build; a migration that does not compile is not done.
 6. **Report** — `fw tool report-harness-migration` (`POST /v1/projects/:projectId/harness-migration`).
 
@@ -835,7 +835,7 @@ buckets; keep the default persistence. Delete `FwHarness.swift`,
 
 Steps 1–3 moved the code. This step moves what every FUTURE change reads
 **before** touching that code: the telemetry inventory, the environment
-contract, `PROVIDERS.md`, and `agent-instructions.md`.
+contract, `PROVIDERS.md`, and the app's metrics notes.
 
 `initialise` writes those four once, at scaffold time, from what the repo looked
 like then. This skill is the only other thing that changes what a surface's flag
@@ -954,35 +954,27 @@ still reads them: `FW_PROJECT_API_KEY`, `FW_API_URL`, `FW_ENV`,
 `VITE_FW_API_URL` leave `.env.example`, and a migrated surface's row leaves
 `PROVIDERS.md`. `fireweave.md` and `PROVIDERS.md` document the generated
 harness; when every surface is a package surface, delete both and say so in
-the session summary — the start profile's configuration lives in the
-agent-instructions section 4d writes.
+the session summary — `fw tool instructions sdk-<kind>` prints the start
+profile's configuration.
 
 **Hard assert before moving on:** no file under the workspace contains a
 `project-api-key_` / `fw_public_` / `fw_ingest_pub_` / `fw_agk_` prefix followed
 by key material. This skill mints nothing, so a match means a credential was pasted in —
 stop, tell the user to move it to the deploy environment, and rotate it.
 
-### 4d. Regenerate `.fireweave/agent-instructions.md`
+### 4d. Regenerate the app's metrics notes
 
-Rewrite it to the current template. **Read that template from the initialise
-skill's `SKILL.md` — the section titled `Agent instructions template`** — at the
-path §3a already resolves (`<dir of this SKILL.md>/../` plus this host's name for
-it). Do not reconstruct it from the file already in the repo, and do not copy the
-template's prose into this skill: two skills carrying one template is how the two
-drift, and the version in the repo is by definition the stale one.
+FireWeave's instructions come from `fw` (`fw tool instructions index`), so the
+repository carries one instruction file per app:
+`.fireweave/instructions/metrics-<app>.md` (`<app>`: the app's path, lower case,
+`/` → `-`). Write no other file there. Files an older setup wrote (topic files
+and their index) stay until the person runs `fw agents update`, which removes them.
 
-The template is split (0049 Stage B): `.fireweave/agent-instructions.md` becomes
-an index with one stub heading per section, and the sections themselves go into
-topic files under `.fireweave/instructions/`, as that template's table lists.
-When every surface is a `ts-server` or `web` package surface, render all of it
-with `fw tool apply-setup-artifacts` and `parts: ["agent-instructions"]`
-instead of writing it; it also deletes the topic files of an app that left.
-Otherwise write the index and the topic files by hand, and leave out the text
-the template marks `setup-author`. A single-file `agent-instructions.md` from
-before the split is replaced by the index, never kept beside it.
-
-Every section it lists is required. The ones a migrated repo is most often
-missing entirely:
+For a `ts-server` or `web` package surface, render it with
+`fw tool apply-setup-artifacts` and `parts: ["agent-instructions"]`, limited to
+the surfaces that moved. For any other surface write it from the section **How
+to emit a metric** of the initialise skill's `templates.md`, in the folder §3a
+already resolves (`<dir of this SKILL.md>/../` plus this host's name for it):
 
 - **How to emit a metric — one section PER SURFACE**, filled from 4a: the client,
   the exact import line as it appears in this repo, the counter and histogram
@@ -990,14 +982,6 @@ missing entirely:
   path cited, any local wrapper the codebase prefers, and the label convention.
   Plus the inventory half — what this surface already emits — which is what makes
   `provenance: "existing"` reachable at change time.
-- the header naming project, `projectId` and server URL
-- the **Surfaces** table (`surfaceId`, credential env, entrypoint)
-- **Does this task qualify?** — the change / inquiry / brainstorm / infra-only rubric
-- the signals step in the dev-loop HARD ORDER (decide reuse / add / park at each
-  control point, then amend the manifest)
-- `context.targetingKey` and the telemetry `provenance` rule in the manifest contract
-- for every surface §3h moved, the template's **FireWeave SDK: configuration and
-  overrides** section for that language, with its placeholders filled from §3h
 
 Take repo-specific paths from what steps 3 and 4 actually produced, not from the
 old file.
@@ -1325,6 +1309,7 @@ Every `fw tool` this skill runs; Step 0 checks each one is in `fw tool list --js
   "SKILL_EXPECTED_TOOL_MANIFEST": [
     { "name": "ensure-auth", "via": "fw tool" },
     { "name": "agent-context", "via": "fw tool" },
+    { "name": "instructions", "via": "fw tool" },
     { "name": "get-setup-plan", "via": "fw tool" },
     { "name": "detect-rollout-ready", "via": "fw tool" },
     { "name": "list-project-environments", "via": "fw tool" },

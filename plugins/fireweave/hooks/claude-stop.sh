@@ -14,7 +14,7 @@
 # not.
 #
 # Setup state is not drift (0049 Stage D). A fresh clone has no
-# .fireweave/.cache/ (it is gitignored), and a copied gate can be older than the
+# .fireweave/.cache/ (it is gitignored), and `fw` can be older than the
 # cache `fw` wrote. The gate still refuses to pass on either (`cache-required`,
 # `gate-outdated`: a missing cache is never green), but blocking on them forced
 # a turn on every reply for something no code edit fixes. So when those are the
@@ -106,7 +106,7 @@ case "$flat" in
   *'"stop_hook_active"'*) ;;
   *) once "drift:$reason" || exit 0 ;;
 esac
-msg="FireWeave rollout-ready build gate FAILED: ${reason} Follow FireWeave's contract in .fireweave/instructions/contract.md — author the manifest on this branch with fw tool upsert-rollout-manifest and put one // @fireweave-controlpoint <key> where the key is read — then re-run the gate. If a finding says \`fw sync\`, this worktree has no server projection and absence is NOT evidence: fetch it rather than authoring over a contract you cannot see."
+msg="FireWeave rollout-ready build gate FAILED: ${reason} Follow FireWeave's contract, given at the start of this session — author the manifest on this branch with fw tool upsert-rollout-manifest and put one // @fireweave-controlpoint <key> where the key is read — then re-run the gate. If a finding says \`fw sync\`, this worktree has no server projection and absence is NOT evidence: fetch it rather than authoring over a contract you cannot see."
 node -e "console.log(JSON.stringify({ decision: 'block', reason: process.argv[1] }))" "$msg" 2>/dev/null \
   || printf '%s\n' "$msg"
 exit 0

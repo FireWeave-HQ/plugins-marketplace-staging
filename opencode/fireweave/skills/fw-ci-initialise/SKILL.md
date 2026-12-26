@@ -14,7 +14,7 @@ sandbox. Most of the work is
 already done: FireWeave bound the repository to its project,
 recorded the env contract, installed the FireWeave SDK in every app it could,
 and wrote each app's control-points and start files. After you finish,
-FireWeave checks every app, writes `.fireweave/agent-instructions.md`, the
+FireWeave checks every app, writes each app's metrics notes, the
 agent entry files (`AGENTS.md`, a `CLAUDE.md` block, a Cursor rule) and
 `/work/.fw/setup/result.json`, commits to `fireweave/setup` and opens the PR.
 
@@ -294,7 +294,7 @@ analysis did not record, all from code you can cite: the import line as it
 appears, the counter and histogram call shapes, where the instrument comes from,
 a wrapper the repo prefers, the tag convention. Never invent a convention: when
 the app emits no metrics, keep `client: "none"`. Post writes all of it into
-the app's metrics file under `.fireweave/instructions/`, beside the per-change metrics check:
+the app's metrics file, `.fireweave/instructions/metrics-<app>.md`, beside the per-change metrics check:
 **Before you add a metric.** Write that section whatever the plan's
 observability says about Metrics, because metrics can be connected
 after this PR merges; post
@@ -399,7 +399,7 @@ standard ones):
 - Any `fw tool` run — `fw tool issue-browser-key`, `fw tool update-repo-state`
   and `fw tool upsert-rollout-manifest` among them — and any
   `/harness-migration` call.
-- Writing `.fireweave/agent-instructions.md`, `.fireweave/instructions/`,
+- Writing the metrics notes (`.fireweave/instructions/metrics-<app>.md`),
   `.fireweave/project.json`, or `/work/.fw/setup/result.json`: FireWeave
   writes them after you.
 - Coding-agent wiring (`.claude/`, `.cursor/`, `CLAUDE.md`, `AGENTS.md`, build

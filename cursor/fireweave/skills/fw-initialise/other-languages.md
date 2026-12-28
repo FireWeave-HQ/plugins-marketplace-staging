@@ -183,7 +183,7 @@ developer `.env`. The start profile refuses the wrong family at start: a browser
 in a server, a project key in a client. The rest of this section is the scaffold
 pair.
 
-`FW_API_URL` (the fw-server base URL) and `FW_PROJECT_API_KEY` (the bearer the prod control-points path sends to fw-server `/v1/control-points/evaluate`, `/v1/capture`, `/v1/targets/register`) are a **pair**. Initialise documents them together — never one without the other. Nothing about this pair is attestation: it is how the PROD CONTROL-POINTS branch authenticates.
+`FW_API_URL` (the fw-server base URL) and `FW_PROJECT_API_KEY` (the bearer the prod control-points path sends to fw-server `/v1/control-points/evaluate`, `/v1/targets/register`) are a **pair**. Initialise documents them together — never one without the other. Nothing about this pair is attestation: it is how the PROD CONTROL-POINTS branch authenticates.
 
 **Initialise writes no secret, and mints no project key.** Both key families can be issued by the operator in the portal, on one page — **Project settings → Keys** (`/org/<orgId>/projects/<projectId>/settings/keys`) — which carries a panel for each:
 

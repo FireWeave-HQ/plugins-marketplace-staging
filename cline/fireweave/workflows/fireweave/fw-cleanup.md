@@ -1,6 +1,6 @@
 # cleanup
 
-> Local cleanup for FireWeave Rollouts. Lists the control points fw-server calls ready for this branch, shows where each one still sits in this branch, and for the ones the user picks retires the manifest on this branch (`fw manifest retire`; the retiring manifest lands when the cleanup merges into each environment branch), removes one path in the code (the old one when the rollout is Stable and the new one is kept; the new one when it was cancelled and the old one is kept), syncs and verifies. Leaves the change in the working tree for the user to commit. Use when the user asks to "clean up old flags", "retire stable rollouts", "remove dead feature flags", or invokes `/fireweave:cleanup`.
+> Local cleanup for FireWeave Rollouts. Lists the control points fw-server calls ready for this branch, shows where each one still sits in this branch, and for the ones the user picks retires the manifest on this branch (`fw manifest retire`; the retiring manifest lands when the cleanup merges into each environment branch), removes one path in the code (the old one when the rollout is Stable and the new one is kept; the new one when it was cancelled and the old one is kept), or puts the value that all users have in place of the control point, syncs and verifies. Leaves the change in the working tree for the user to commit. Use when the user asks to "clean up old flags", "retire stable rollouts", "remove dead feature flags", or invokes `/fireweave:cleanup`.
 >
 > _User-triggered (Cline does not auto-activate workflows). Run with `/fw-cleanup.md`._
 
@@ -9,9 +9,11 @@
 # Cleanup (remove control points that are ready for this branch)
 
 A control point is ready to clean when **fw-server says so for the branch
-you have open**. It is ready in one of two directions: its rollout is Stable
-(`keep-new`: the new path stays), or it was cancelled (`keep-old`: the old path
-stays and the new one goes).
+you have open**. It is ready in one of three directions: its rollout is Stable
+(`keep-new`: the new path stays), it was cancelled (`keep-old`: the old path
+stays and the new one goes), or it gives a text, a number or JSON
+(`keep-value`: the value that all users have stays, and it can be different from
+the default in the code).
 
 - A branch an environment deploys is judged by that environment, then every
   later environment reached by promotion (it shares the branch, or it has no
@@ -87,16 +89,18 @@ this repo is bound to a project.
 
 Run `fw tool find-cleanup-candidates`. It sends the checked-out branch and does no environment mapping of its own. fw-server returns the keys that are ready to remove for that branch. For each, the tool reports where its `@fireweave-controlpoint` anchors sit in this branch and which live manifest declares it. An `fw` that does not send the checked-out branch is older than this skill: `fw self-update`, then `fw plugins install fireweave`. The manifests come from the **shipped set** through the FireWeave seam (fw-server → `.fireweave/.cache/` projection), with retiring manifests already applied — **never a listing of `.fireweave/rollout-ready/`**.
 
-- `result.candidates[]`: `flagKey`, `rolloutName`, `direction` (`keep-new` or `keep-old`), `stableAt` (`keep-new`) or `cancelledAt` (`keep-old`), `anchors` (`file`, `line`), `feature` / `changeId` / `stampId` of the declaring manifest (`null` when no live manifest declares it) and `readyIn`, the environments the key is ready in, in promotion order. In a shared repository (one bound to several projects), each candidate also carries `projectId`, the project the key is ready in, and `alsoReadyIn` when other projects call the same key ready.
+- `result.candidates[]`: `flagKey`, `rolloutName`, `direction` (`keep-new`, `keep-old` or `keep-value`), `stableAt` (`keep-new`), `cancelledAt` (`keep-old`) or `kind`, `keepValue` and sometimes `hasExcludeList` (`keep-value`), `anchors` (`file`, `line`), `feature` / `changeId` / `stampId` of the declaring manifest (`null` when no live manifest declares it) and `readyIn`, the environments the key is ready in, in promotion order. In a shared repository (one bound to several projects), each candidate also carries `projectId`, the project the key is ready in, and `alsoReadyIn` when other projects call the same key ready.
 - **Every candidate carries `readyIn`.** A candidate without it came from an `fw` older than this skill, which lists every stable key whether it is ready here or not. Stop, writing nothing: `fw self-update`, then `fw plugins install fireweave`, then run this skill again.
 - **Every candidate carries `direction`.** A candidate without it came from an `fw` older than this skill, which does not know cancelled control points. Stop, writing nothing: `fw self-update`, then `fw plugins install fireweave`, then run this skill again.
+- `result.waiting[]`, when present: control points with a value whose cleanup must wait, each with `flagKey`, `cause` and `environment`. `values-differ`: users in that environment have a different value; it can be cleaned when the rollout there is Stable or cancelled. With `kind`, the control point has that different type there, and waiting does not help: if no rollout with the new type started, change the type back in the code; if one started, keep this control point in the code and use a control point with a new name for the new type. `parent-not-cleaned`: the cleanup of its parent must merge first and keep the new code. With `cleaned: "keep-old"`, that cleanup kept the old code: bring the parent back, or cancel the rollout of this control point in FireWeave. `projects-differ`: two projects of this repository have different values for it, so waiting does not help: tell the user to give both the same value in FireWeave first. Do not clean one, and do not choose a value for it.
+- A control point with "Exclude from cleanup" on in FireWeave is not listed. Do not look for others in the code.
 - `result.alreadyGone[]`: ready for this branch, but no anchor and no live manifest here. Nothing to do in this branch.
 - **Read `absence` before `candidates`.** When the shipped set could not be read, the result carries `absence` + `absenceFix` and `feature` is `null` on every candidate: `not-fetched` → `fw sync`, then run the tool again; `not-authorized` → the manifests are **withheld, not absent**; `server-unavailable` → retry. Never retire with an absence open.
 - A refusal (no project bound, or fw-server's ready list could not be read) stops the skill; say why. An fw-server too old for per-branch readiness is refused too: ask the operator to upgrade fw-server.
 
 ### Step 2 — Show and pick
 
-Show one row per candidate: key · direction (`keep-new`: "keep the new path", `keep-old`: "keep the old path") · stable since (`stableAt`) or cancelled at (`cancelledAt`) · rollout · ready in (`readyIn`) · `file:line` of each anchor. List `alreadyGone` under **Already gone from this branch**. Ask which candidates to clean (`ask_followup_question`, several allowed). Clean only the ones picked.
+Show one row per candidate: key · direction (`keep-new`: "keep the new path", `keep-old`: "keep the old path", `keep-value`: "keep the value `<keepValue>`") · stable since (`stableAt`) or cancelled at (`cancelledAt`), when there is one · rollout · ready in (`readyIn`) · `file:line` of each anchor. List `alreadyGone` under **Already gone from this branch**, and `waiting` under **Must wait**, with the cause. Ask which candidates to clean (`ask_followup_question`, several allowed). Clean only the ones picked.
 
 ### Step 3 — Retire the manifest
 
@@ -114,8 +118,13 @@ For each picked key, at every anchor, by its `direction`:
   - Keep the path the code takes when the control point is **off** (the old path).
   - Delete the control-point check, the new path, and the `@fireweave-controlpoint <key>` anchor comment.
   - Delete code, tests, metrics and config that only the new path used, when nothing else uses them.
+- `keep-value` (there is one code path, and it reads a value):
+  - Replace the read operation with `<keepValue>`, then delete the anchor and the control-point entry. With `keepValue` 50, `getNumberValue("checkout.max-items", 20)` becomes `50`.
+  - Write `keepValue` exactly as the tool gives it, not the default in the code: that default is often older than what users have.
+  - With `hasExcludeList`, some users are in an exclude list and have a different value now. Tell the user before you edit: those users change to `<keepValue>` with this cleanup.
+- `keep-new` or `keep-old`, but the code at the anchor reads a text, a number or JSON (an older fw-server sends this): do not change the code. Say which default the code has and ask the user which value all users have now. Keep the value that they give.
 
-For both:
+For each direction:
 
 - Drop the key's entry from the surface's control-points file, and the change's `stampId` from the surface's stamps (`FW_STAMPS` / `.fireweave/stamps.<ext>`).
 - Fix the tests that exercised the removed path or switched the control point.
@@ -131,7 +140,7 @@ Then run `fw sync`, so this branch's view drops the retired manifest.
 - `fw tool reconcile` with `{ "phase": "build" }` passes. A block naming a cleaned key means an anchor, a manifest or a stamp was left behind: go back to Step 3 or 4.
 - Run the repository's own checks on the touched files (its typecheck, lint and tests).
 
-Leave the change in the working tree and tell the user what changed; they commit it. The pull request description you write states the direction in one line per key: "Stable: the new path is kept" or "Cancelled: the old path is kept".
+Leave the change in the working tree and tell the user what changed; they commit it. The pull request description you write states the direction in one line per key: "Stable: the new path is kept", "Cancelled: the old path is kept" or "The value that users have is kept: `<keepValue>`".
 
 ### Step 6 — The merge into each environment branch lands the retiring manifest
 
@@ -141,6 +150,7 @@ Every clarification uses `ask_followup_question`.
 
 ## Do not
 
+- Replace a value with the default in the code when the tool gives a `keepValue`.
 - Clean a key the tool left off, even one marked stable. It is not ready for this branch.
 - Delete or move a manifest file, or create an `_archive/` directory — neither has a successor; retirement is a server transition.
 - Delete a change-stamp file. Stamps live in `change_stamps` and are archived with the manifest.
